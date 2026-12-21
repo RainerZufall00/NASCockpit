@@ -51,6 +51,9 @@ public protocol ServerBackend: Actor {
     func containers() async throws -> [ContainerItem]
     func composeProjects() async throws -> [ComposeProject]
     func containerLogs(_ name: String, limit: Int) async throws -> [ContainerLogLine]
+    func containerDetails(_ name: String) async throws -> ContainerDetails
+    func containerImages() async throws -> [ContainerImage]
+    func containerNetworks() async throws -> [ContainerNetwork]
 
     // MARK: Virtual machines and containers (Proxmox)
 
@@ -83,6 +86,9 @@ public protocol ServerBackend: Actor {
     func installSystemUpdate(progress: @escaping ProgressHandler) async throws
     func perform(_ action: ContainerAction, container name: String) async throws
     func perform(_ action: ProjectAction, project id: String) async throws
+    /// Downloads an image, or its newer version when the tag exists. Containers keep running with the old one.
+    func pullImage(_ repository: String, tag: String, progress: @escaping ProgressHandler) async throws
+    func deleteImage(_ repository: String, tag: String) async throws
 
     // MARK: Control Panel
     func updateSettings() async throws -> UpdateSettings
@@ -96,6 +102,16 @@ public protocol ServerBackend: Actor {
     func perform(_ action: PowerAction, progress: @escaping ProgressHandler) async throws
     /// The account this app is signed in with (never offered for disabling).
     func signedInUser() async -> String
+    /// `nil` when no UPS is set up on the NAS.
+    func upsStatus() async throws -> UPSInfo?
+    func certificates() async throws -> [CertificateItem]
+    func blockedAddresses() async throws -> [BlockedAddress]
+    func unblock(_ address: String) async throws
+    func scheduledTasks() async throws -> [ScheduledTask]
+    /// Newest first.
+    func runs(ofTask task: ScheduledTask) async throws -> [ScheduledTaskRun]
+    /// Returns once the NAS accepted the request; the task itself keeps running on the NAS.
+    func run(_ task: ScheduledTask) async throws
 
     // MARK: File Station
     func sharedFolders() async throws -> [FileItem]
@@ -104,6 +120,13 @@ public protocol ServerBackend: Actor {
     func createFolder(named name: String, in folder: String) async throws
     /// Deletes files or folders (folders recursively). Returns when the NAS has finished.
     func delete(_ paths: [String], progress: @escaping ProgressHandler) async throws
+    func rename(_ path: String, to name: String) async throws
+    /// Searches the folders and everything below them for names containing the text.
+    func searchFiles(_ text: String, in folders: [String]) async throws -> FileSearchResult
+    /// Saves a file to `destination`, which must not exist yet. A folder arrives as a ZIP archive.
+    func download(_ path: String, to destination: URL, progress: @escaping ProgressHandler) async throws
+    /// Without `replacing`, an existing file with that name makes the upload fail.
+    func upload(_ file: URL, named name: String, to folder: String, replacing: Bool, progress: @escaping ProgressHandler) async throws
 
     // MARK: Hyper Backup
     func backupTasks() async throws -> [BackupTask]
@@ -136,4 +159,22 @@ public extension ServerBackend {
     func deleteSnapshot(_ snapshot: String, of guest: VirtualGuest, progress: @escaping ProgressHandler) async throws { throw BackendError.notSupported }
     func securityReport() async throws -> SecurityScanReport { throw BackendError.notSupported }
     func startSecurityScan() async throws { throw BackendError.notSupported }
+    func containerDetails(_ name: String) async throws -> ContainerDetails { throw BackendError.notSupported }
+    func containerImages() async throws -> [ContainerImage] { throw BackendError.notSupported }
+    func containerNetworks() async throws -> [ContainerNetwork] { throw BackendError.notSupported }
+    func pullImage(_ repository: String, tag: String, progress: @escaping ProgressHandler) async throws { throw BackendError.notSupported }
+    func deleteImage(_ repository: String, tag: String) async throws { throw BackendError.notSupported }
+    func upsStatus() async throws -> UPSInfo? { throw BackendError.notSupported }
+    func certificates() async throws -> [CertificateItem] { throw BackendError.notSupported }
+    func blockedAddresses() async throws -> [BlockedAddress] { throw BackendError.notSupported }
+    func unblock(_ address: String) async throws { throw BackendError.notSupported }
+    func scheduledTasks() async throws -> [ScheduledTask] { throw BackendError.notSupported }
+    func runs(ofTask task: ScheduledTask) async throws -> [ScheduledTaskRun] { throw BackendError.notSupported }
+    func run(_ task: ScheduledTask) async throws { throw BackendError.notSupported }
+    func rename(_ path: String, to name: String) async throws { throw BackendError.notSupported }
+    func searchFiles(_ text: String, in folders: [String]) async throws -> FileSearchResult { throw BackendError.notSupported }
+    func download(_ path: String, to destination: URL, progress: @escaping ProgressHandler) async throws { throw BackendError.notSupported }
+    func upload(_ file: URL, named name: String, to folder: String, replacing: Bool, progress: @escaping ProgressHandler) async throws {
+        throw BackendError.notSupported
+    }
 }

@@ -63,7 +63,7 @@ public enum DemoData {
             ],
             systemUpdate: nil,
             isOffline: false,
-            capabilities: [.dashboard, .packages, .systemUpdate, .logs, .containers, .files, .settings, .updateSettings, .users, .terminal, .power, .connections, .backup, .backupLogs, .snapshots, .replication, .notifications, .securityAdvisor, .vms],
+            capabilities: [.dashboard, .packages, .systemUpdate, .logs, .containers, .files, .settings, .updateSettings, .users, .terminal, .power, .connections, .backup, .backupLogs, .snapshots, .replication, .notifications, .securityAdvisor, .autoBlock, .taskScheduler, .certificates, .ups, .vms],
             containers: [
                 ContainerItem(name: "homeassistant", image: "ghcr.io/home-assistant/home-assistant:stable", status: .running, startedAt: .now.addingTimeInterval(-86_400 * 6), cpuPercent: 3.2, memoryBytes: 612 * 1_048_576, projectName: "smarthome"),
                 ContainerItem(name: "mosquitto", image: "eclipse-mosquitto:2", status: .running, startedAt: .now.addingTimeInterval(-86_400 * 6), cpuPercent: 0.1, memoryBytes: 9 * 1_048_576, projectName: "smarthome"),
@@ -109,7 +109,7 @@ public enum DemoData {
             ],
             systemUpdate: "DSM 7.2.2-72806 Update 3",
             isOffline: false,
-            capabilities: [.dashboard, .packages, .systemUpdate, .logs, .containers, .files, .settings, .updateSettings, .users, .terminal, .power, .connections, .backup, .backupLogs, .snapshots, .replication, .notifications, .securityAdvisor],
+            capabilities: [.dashboard, .packages, .systemUpdate, .logs, .containers, .files, .settings, .updateSettings, .users, .terminal, .power, .connections, .backup, .backupLogs, .snapshots, .replication, .notifications, .securityAdvisor, .autoBlock, .taskScheduler, .certificates, .ups],
             containers: [
                 ContainerItem(name: "gitea", image: "gitea/gitea:1.22", status: .running, startedAt: .now.addingTimeInterval(-86_400 * 30), cpuPercent: 1.8, memoryBytes: 240 * 1_048_576, projectName: "devtools"),
                 ContainerItem(name: "gitea-db", image: "postgres:16", status: .running, startedAt: .now.addingTimeInterval(-86_400 * 30), cpuPercent: 0.9, memoryBytes: 180 * 1_048_576, projectName: "devtools"),
@@ -373,6 +373,72 @@ public enum DemoData {
     }
 
     /// Folder tree: path → children. Files carry a size.
+    static func pools(for id: ServerID) -> [StoragePoolInfo] {
+        switch id {
+        case homeID:
+            [StoragePoolInfo(id: "pool_1", name: "Storage Pool 1", raidType: "SHR", status: .normal),
+             StoragePoolInfo(id: "pool_2", name: "Storage Pool 2", raidType: "RAID 1", status: .normal, activity: .checking, progress: 0.62, remainingTime: 5_400)]
+        case officeID:
+            [StoragePoolInfo(id: "pool_1", name: "Storage Pool 1", raidType: "RAID 6", status: .normal)]
+        default:
+            []
+        }
+    }
+
+    static func certificates(now: Date = .now) -> [CertificateItem] {
+        [
+            CertificateItem(id: "cert2", name: "nas.home.example", issuer: "Let's Encrypt", alternativeNames: ["nas.home.example", "photos.home.example"],
+                            validUntil: now.addingTimeInterval(9 * 86_400), isDefault: true, services: ["DSM Desktop Service", "Synology Photos"]),
+            CertificateItem(id: "cert1", name: "synology", issuer: "Synology Inc.", validUntil: now.addingTimeInterval(400 * 86_400), services: ["FTPS"]),
+        ]
+    }
+
+    static func blockedAddresses(now: Date = .now) -> [BlockedAddress] {
+        [
+            BlockedAddress(address: "203.0.113.45", blockedAt: now.addingTimeInterval(-3_600)),
+            BlockedAddress(address: "198.51.100.7", blockedAt: now.addingTimeInterval(-2 * 86_400), expires: now.addingTimeInterval(5 * 86_400)),
+            BlockedAddress(address: "2001:db8::beef", blockedAt: now.addingTimeInterval(-20 * 86_400)),
+        ]
+    }
+
+    static func scheduledTasks(now: Date = .now) -> [ScheduledTask] {
+        [
+            ScheduledTask(id: 1, name: "Back up Paperless", action: "Run: docker exec paperless document_exporter ../export", owner: "root", isEnabled: true, nextRun: now.addingTimeInterval(6 * 3_600)),
+            ScheduledTask(id: 2, name: "Empty recycle bins", action: "Empty all Recycle Bins", owner: "root", isEnabled: true, nextRun: now.addingTimeInterval(3 * 86_400)),
+            ScheduledTask(id: 3, name: "Sync photos", action: "Run: rsync -a /volume1/photo/ /volume2/photo/", owner: "root", isEnabled: false),
+        ]
+    }
+
+    static func images() -> [ContainerImage] {
+        func image(_ repository: String, _ tag: String, mb: Int64, days: Double, update: Bool = false) -> ContainerImage {
+            ContainerImage(repository: repository, tag: tag, sizeBytes: mb * 1_000_000, created: .now.addingTimeInterval(-days * 86_400), hasUpdate: update)
+        }
+        return [
+            image("eclipse-mosquitto", "2", mb: 12, days: 40),
+            image("ghcr.io/home-assistant/home-assistant", "stable", mb: 1_890, days: 12, update: true),
+            image("ghcr.io/paperless-ngx/paperless-ngx", "2", mb: 1_420, days: 60),
+            image("jellyfin/jellyfin", "10.9", mb: 1_050, days: 320),
+            image("jellyfin/jellyfin", "10.10", mb: 1_110, days: 30),
+            image("koenkk/zigbee2mqtt", "latest", mb: 180, days: 9),
+        ]
+    }
+
+    static func containerDetails(for item: ContainerItem) -> ContainerDetails {
+        ContainerDetails(
+            ports: [.init(container: "8080/tcp", host: "8080"), .init(container: "9001/tcp", host: nil)],
+            mounts: [
+                .init(source: "/volume1/docker/\(item.name)/config", destination: "/config", isReadOnly: false),
+                .init(source: "/etc/localtime", destination: "/etc/localtime", isReadOnly: true),
+            ],
+            environment: [.init(name: "ADMIN_PASSWORD", value: "demo-password"), .init(name: "TZ", value: "Europe/Berlin")],
+            networks: [.init(name: item.projectName.map { "\($0)_default" } ?? "bridge", address: item.status.isRunning ? "172.20.0.4" : nil)],
+            restartPolicy: "unless-stopped",
+            health: item.status.isRunning ? "healthy" : nil,
+            restartCount: item.hasFailed ? 5 : 0,
+            created: .now.addingTimeInterval(-86_400 * 31)
+        )
+    }
+
     static func fileTree(now: Date = .now) -> [String: [FileItem]] {
         func folder(_ path: String, days: Double) -> FileItem {
             FileItem(path: path, name: String(path.split(separator: "/").last!), isDirectory: true, modified: now.addingTimeInterval(-days * 86_400))

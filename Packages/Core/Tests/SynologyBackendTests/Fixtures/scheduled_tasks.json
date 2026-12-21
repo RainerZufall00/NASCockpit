@@ -1,0 +1,5 @@
+{"success":true,"data":{"tasks":[
+ {"action":"Run: rsync -aP --delete /volume1/test/ /volume1/test2/","can_delete":true,"can_edit":true,"can_run":true,"enable":false,"id":13,"name":"Sync folders","next_trigger_time":"2026-12-24 12:26","owner":"root","real_owner":"root","type":"script"},
+ {"action":"Run: echo hello","can_delete":true,"can_edit":true,"can_run":true,"enable":true,"id":11,"name":"Greeting","next_trigger_time":"2026-12-25 00:00","owner":"anna","real_owner":"anna","type":"script"},
+ {"action":"Run: mount","enable":true,"name":"Boot task without id","owner":"root","type":"event_script"}
+],"total":3}}

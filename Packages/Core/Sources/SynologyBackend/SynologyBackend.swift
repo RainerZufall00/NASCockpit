@@ -18,6 +18,7 @@ public actor SynologyBackend: ServerBackend {
     /// Hyper Backup destination checks, so polling the list does not contact every destination each time.
     private var targetChecks: [String: (online: Bool?, at: ContinuousClock.Instant)] = [:]
     private static let targetCheckLifetime: Duration = .seconds(60)
+    private let searchDeadline: Duration = .seconds(60)
 
     public init(
         profile: ServerProfile,
@@ -254,6 +255,40 @@ public actor SynologyBackend: ServerBackend {
         }
     }
 
+    public func containerDetails(_ name: String) async throws -> ContainerDetails {
+        try await read { DSMMapping.containerDetails(try await self.connection.call(DSMEndpoints.Docker.details(name))) }
+    }
+
+    public func containerImages() async throws -> [ContainerImage] {
+        try await read {
+            let images = try await self.connection.call(DSMEndpoints.Docker.images)
+            // Without the container list the app could not tell which images are in use, so an error counts here.
+            let containers = DSMMapping.containers(try await self.connection.call(DSMEndpoints.Docker.containers), resources: nil)
+            return DSMMapping.images(images, containers: containers)
+        }
+    }
+
+    public func containerNetworks() async throws -> [ContainerNetwork] {
+        try await read { DSMMapping.networks(try await self.connection.call(DSMEndpoints.Docker.networks)) }
+    }
+
+    public func pullImage(_ repository: String, tag: String, progress: @escaping ProgressHandler) async throws {
+        try await write(.imageControl) {
+            let started = try await self.connection.call(DSMEndpoints.Docker.startPull(repository, tag: tag))
+            guard let taskID = started.taskID else { throw BackendError.invalidResponse }
+            // DSM reports no percentage for a pull.
+            try await self.poll(progress: { _ in progress(nil) }) {
+                try await self.connection.call(DSMEndpoints.Docker.pullStatus(task: taskID))
+            }
+        }
+    }
+
+    public func deleteImage(_ repository: String, tag: String) async throws {
+        try await write(.imageControl) {
+            _ = try await self.connection.call(DSMEndpoints.Docker.deleteImage(repository, tag: tag))
+        }
+    }
+
     // MARK: Writes
 
     public func deniedActions() async -> Set<WriteAction> {
@@ -462,6 +497,51 @@ public actor SynologyBackend: ServerBackend {
         await connection.username
     }
 
+    public func upsStatus() async throws -> UPSInfo? {
+        try await read { DSMMapping.ups(try await self.connection.call(DSMEndpoints.UPS.get)) }
+    }
+
+    public func certificates() async throws -> [CertificateItem] {
+        try await read { DSMMapping.certificates(try await self.connection.call(DSMEndpoints.Certificate.list)) }
+    }
+
+    public func blockedAddresses() async throws -> [BlockedAddress] {
+        try await read {
+            var entries: [BlockListDTO.Entry] = []
+            // An exposed NAS can collect thousands of addresses; beyond 5000 a list on the phone does not help.
+            while entries.count < 5000 {
+                let page = try await self.connection.call(DSMEndpoints.AutoBlock.list(offset: entries.count))
+                entries += page.entries
+                guard !page.entries.isEmpty, entries.count < (page.total ?? 0) else { break }
+            }
+            return DSMMapping.blockedAddresses(entries)
+        }
+    }
+
+    public func unblock(_ address: String) async throws {
+        try await write(.unblockAddress) {
+            do {
+                _ = try await self.connection.call(DSMEndpoints.AutoBlock.delete(address))
+            } catch DSMError.api(DSMEndpoints.AutoBlock.notListedCode) {
+                // The block expired or someone else removed it: that is what the user wanted.
+            }
+        }
+    }
+
+    public func scheduledTasks() async throws -> [ScheduledTask] {
+        try await read { DSMMapping.scheduledTasks(try await self.connection.call(DSMEndpoints.TaskScheduler.list)) }
+    }
+
+    public func runs(ofTask task: ScheduledTask) async throws -> [ScheduledTaskRun] {
+        try await read { DSMMapping.taskRuns(try await self.connection.call(DSMEndpoints.TaskScheduler.runs(of: task.id))) }
+    }
+
+    public func run(_ task: ScheduledTask) async throws {
+        try await write(.runTask) {
+            _ = try await self.connection.call(DSMEndpoints.TaskScheduler.run(task.id, owner: task.owner))
+        }
+    }
+
     // MARK: File Station
 
     public func sharedFolders() async throws -> [FileItem] {
@@ -510,6 +590,78 @@ public actor SynologyBackend: ServerBackend {
             try await self.poll(progress: progress) {
                 try await self.connection.call(DSMEndpoints.FileStation.deleteStatus(task: taskID))
             }
+        }
+    }
+
+    public func rename(_ path: String, to name: String) async throws {
+        try await write(.renameFiles) {
+            try await self.explainingFileErrors { _ = try await self.connection.call(DSMEndpoints.FileStation.rename(path, to: name)) }
+        }
+    }
+
+    public func searchFiles(_ text: String, in folders: [String]) async throws -> FileSearchResult {
+        try await read {
+            let started = try await self.connection.call(DSMEndpoints.FileStation.startSearch(text, in: folders))
+            guard let taskID = started.taskID else { throw BackendError.invalidResponse }
+            // In its own task: a search is usually cancelled by typing on, and the NAS would keep searching.
+            let connection = self.connection
+            defer {
+                Task {
+                    for method in ["stop", "clean"] {
+                        _ = try? await connection.call(DSMEndpoints.FileStation.endSearch(task: taskID, method: method))
+                    }
+                }
+            }
+            let clock = ContinuousClock()
+            let start = clock.now
+            let limit = Self.searchLimit
+            while true {
+                let page = try await connection.call(DSMEndpoints.FileStation.searchResults(task: taskID, limit: limit))
+                let isOver = clock.now - start > self.searchDeadline
+                if page.finished == true || page.entries.count >= limit || isOver {
+                    let isTruncated = page.finished != true || (page.total ?? 0) > page.entries.count
+                    return FileSearchResult(items: DSMMapping.files(page), isTruncated: isTruncated)
+                }
+                try await Task.sleep(for: min(self.taskPollInterval, .seconds(1)))
+            }
+        }
+    }
+
+    private static let searchLimit = 500
+
+    public func download(_ path: String, to destination: URL, progress: @escaping ProgressHandler) async throws {
+        try await read {
+            try await self.explainingFileErrors {
+                try await self.connection.download(DSMEndpoints.FileStation.download(path), to: destination, progress: progress)
+            }
+        }
+    }
+
+    public func upload(_ file: URL, named name: String, to folder: String, replacing: Bool, progress: @escaping ProgressHandler) async throws {
+        try await write(.uploadFiles) {
+            let boundary = "nascockpit-\(UUID().uuidString)"
+            let body = URL.temporaryDirectory.appending(path: "\(boundary).multipart")
+            defer { try? FileManager.default.removeItem(at: body) }
+            try await Self.prepareUpload(DSMEndpoints.FileStation.uploadFields(folder: folder, replacing: replacing), file: file, name: name, boundary: boundary, body: body)
+            try await self.explainingFileErrors {
+                try await self.connection.upload(DSMEndpoints.FileStation.upload, body: body, boundary: boundary, progress: progress)
+            }
+        }
+    }
+
+    /// Not on the actor: copying a large video must not hold up other calls.
+    @concurrent
+    private static func prepareUpload(_ fields: [(String, String)], file: URL, name: String, boundary: String, body: URL) async throws {
+        try DSMRequestBuilder.writeMultipart(fields: fields, file: file, fileName: name, boundary: boundary, to: body)
+    }
+
+    /// File Station's documented error codes in words instead of a number.
+    private func explainingFileErrors(_ body: () async throws -> Void) async throws {
+        do {
+            try await body()
+        } catch DSMError.api(let code) {
+            guard let text = DSMEndpoints.FileStation.explanation(code: code) else { throw DSMError.api(code: code) }
+            throw BackendError.operationFailed(text)
         }
     }
 

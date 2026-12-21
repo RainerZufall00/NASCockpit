@@ -95,7 +95,8 @@ final class ConnectionManager {
         let id = operation.serverID
         guard backends[id] != nil else { return }
         switch operation.kind {
-        case .fileTransfer, .fileDelete, .backup, .snapshot, .replicationSync, .guestSnapshot, .securityScan:
+        case .fileTransfer, .fileDelete, .fileUpload, .backup, .snapshot, .replicationSync, .guestSnapshot, .securityScan,
+             .taskRun, .imagePull, .imageDelete:
             return
         case .power(.shutDown):
             await refreshSnapshot(id)
@@ -476,11 +477,13 @@ final class ConnectionManager {
         let capabilities = await backend.capabilities()
         let containers: [ContainerItem]? = capabilities.contains(.containers) ? try? await backend.containers() : nil
         let backups: [BackupTask]? = capabilities.contains(.backup) && profile.notifyBackupFailures ? try? await backend.backupTasks() : nil
+        let ups: UPSInfo? = capabilities.contains(.ups) && NotificationPreferences.notifiesUPS ? try? await backend.upsStatus() : nil
+        let certificates: [CertificateItem]? = capabilities.contains(.certificates) && NotificationPreferences.notifiesCertificates ? try? await backend.certificates() : nil
         let threshold = NotificationPreferences.volumeThreshold
         let events = await backgroundState.update(id) { entry in
             let result = HealthEventDetector.evaluate(
                 previous: entry.health, snapshot: snapshot, updates: updates, containers: containers,
-                backups: backups, volumeFullThreshold: threshold
+                backups: backups, ups: ups, certificates: certificates, volumeFullThreshold: threshold
             )
             entry.health = result.state
             entry.lastRun = .now

@@ -1,0 +1,5 @@
+{"success":true,"data":{"certificates":[
+ {"desc":"","id":"zzPsAu","is_default":false,"issuer":{"common_name":"Synology Inc. CA","organization":"Synology Inc."},"services":[],"subject":{"common_name":"synology","sub_alt_name":[]},"valid_from":"Jan  5 09:00:00 2026 GMT","valid_till":"Jan  5 09:00:00 2027 GMT"},
+ {"desc":"Let's Encrypt","id":"bbKx1y","is_default":true,"issuer":{"common_name":"R11","organization":"Let's Encrypt"},"services":[{"display_name":"DSM Desktop Service","service":"default","subscriber":"system"},{"display_name":"FTPS","service":"ftpd","subscriber":"smbftpd"}],"subject":{"common_name":"nas.example.com","sub_alt_name":["nas.example.com","photos.example.com"]},"valid_from":"Sep 16 23:59:59 2026 GMT","valid_till":"Dec 15 23:59:59 2026 GMT"},
+ {"desc":"broken entry without id"}
+]}}

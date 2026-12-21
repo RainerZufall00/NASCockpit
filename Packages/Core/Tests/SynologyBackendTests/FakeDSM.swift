@@ -66,6 +66,9 @@ final class FakeDSM: HTTPTransport, Sendable {
         var rejectedLogParameters: Set<String> = ["target"]
         /// DSM already downloaded its update on its own (`basic_status` answers "ready_upgrade").
         var systemUpdateDownloaded = false
+        /// What `SYNO.FileStation.Download` answers: a file, or a DSM error as JSON.
+        var downloadError: Int?
+        var fileContent = Data("file content".utf8)
     }
 
     struct State: Sendable {
@@ -81,6 +84,8 @@ final class FakeDSM: HTTPTransport, Sendable {
         var vmmLists = 0
         var vmmShutDown: Set<String> = []
         var backupStarted = false
+        /// Bodies of multipart uploads, in order.
+        var uploads: [Data] = []
     }
 
     private let state: Mutex<State>
@@ -98,12 +103,33 @@ final class FakeDSM: HTTPTransport, Sendable {
         state.withLock { change(&$0.config) }
     }
 
+    var uploads: [Data] { state.withLock { $0.uploads } }
     var requests: [Recorded] { state.withLock { $0.requests } }
     var loginCount: Int { state.withLock { $0.logins } }
     var dataRequests: [Recorded] { requests.filter { $0.params["api"] != "SYNO.API.Info" && $0.params["api"] != "SYNO.API.Auth" } }
 
     func updatePin(spki: String?, trustedName: String?) {}
     func invalidate() {}
+
+    /// Session errors come from `send`, so an expired session behaves the same for files.
+    func download(_ request: URLRequest, progress: @escaping ProgressHandler) async throws -> HTTPDownload {
+        let answer = try await send(request)
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try answer.write(to: file)
+        progress(1)
+        return HTTPDownload(status: 200, file: file, isAttachment: (try? JSONDecoder().decode(DSMStatus.self, from: answer)) == nil)
+    }
+
+    func upload(_ request: URLRequest, body: URL, progress: @escaping ProgressHandler) async throws -> HTTPResponse {
+        // The call is in the query of an upload, not in its body.
+        var call = request
+        call.httpMethod = "GET"
+        let answer = try await send(call)
+        let content = try Data(contentsOf: body)
+        state.withLock { $0.uploads.append(content) }
+        progress(1)
+        return HTTPResponse(status: 200, body: answer)
+    }
 
     func send(_ request: URLRequest) async throws -> Data {
         let url = request.url!
@@ -259,6 +285,28 @@ final class FakeDSM: HTTPTransport, Sendable {
                     return .data(Data(text.utf8))
                 case ("SYNO.Core.System", "info") where params["type"] == "network":
                     return .data(Data(#"{"success":true,"data":{"nif":[{"id":"ovs_eth1","addr":"10.0.0.5","mask":"255.0.0.0","mac":"00:11:32:00:00:02","type":"lan"},{"id":"ovs_eth0","addr":"192.168.1.20","mask":"255.255.255.0","mac":"00-11-32-ab-cd-ef","type":"lan"}]}}"#.utf8))
+                case ("SYNO.FileStation.Download", "download"):
+                    return .data(state.config.downloadError.map(Fixture.error) ?? state.config.fileContent)
+                case ("SYNO.FileStation.Search", "start"):
+                    state.polls = 0
+                    return .data(Data(#"{"success":true,"data":{"taskid":"51CEC9C979340E5A"}}"#.utf8))
+                case ("SYNO.FileStation.Search", "list"):
+                    state.polls += 1
+                    let done = state.polls > state.config.unfinishedPolls
+                    return .data(Data(#"{"success":true,"data":{"finished":\#(done),"offset":0,"total":1,"files":[{"path":"/photo/2025/IMG_1.jpg","name":"IMG_1.jpg","isdir":false,"additional":{"size":2048,"time":{"mtime":1760000000}}}]}}"#.utf8))
+                case ("SYNO.FileStation.Search", _), ("SYNO.FileStation.Rename", "rename"), ("SYNO.FileStation.Upload", "upload"),
+                     ("SYNO.Core.Security.AutoBlock.Rules", "delete"), ("SYNO.Core.TaskScheduler", "run"), ("SYNO.Docker.Image", "delete"):
+                    return .data(Fixture.ok)
+                case ("SYNO.Docker.Image", "pull_start"):
+                    state.polls = 0
+                    return .data(Data(#"{"success":true,"data":{"task_id":"pull_1"}}"#.utf8))
+                case ("SYNO.Docker.Image", "pull_status"):
+                    state.polls += 1
+                    return .data(Data(#"{"success":true,"data":{"finished":\#(state.polls > state.config.unfinishedPolls),"downloaded":1024,"repository":"nginx","tag":"latest"}}"#.utf8))
+                case ("SYNO.Docker.Container", "get"):
+                    return .data(Fixture.data("container_details"))
+                case ("SYNO.Core.TaskScheduler", "get_history_status_list"):
+                    return .data(Fixture.data("task_runs"))
                 case ("SYNO.FileStation.List", "list_share"):
                     return .data(Fixture.data("file_shares"))
                 case ("SYNO.FileStation.List", "list"):
@@ -290,6 +338,12 @@ final class FakeDSM: HTTPTransport, Sendable {
                 case "SYNO.Core.DSMNotify": Fixture.data("dsm_notify")
                 case "SYNO.Backup.Task": Fixture.data("backup_tasks")
                 case "SYNO.SDS.Backup.Client.Common.Log": Fixture.data("backup_log")
+                case "SYNO.Core.ExternalDevice.UPS": Fixture.data("ups")
+                case "SYNO.Core.Certificate.CRT": Fixture.data("certificates")
+                case "SYNO.Core.Security.AutoBlock.Rules": Fixture.data("auto_block")
+                case "SYNO.Core.TaskScheduler": Fixture.data("scheduled_tasks")
+                case "SYNO.Docker.Image": Fixture.data("images")
+                case "SYNO.Docker.Network": Fixture.data("networks")
                 default: Fixture.error(102)
                 }
                 return .delayed(body, state.config.dataLatency)

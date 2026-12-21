@@ -8,6 +8,12 @@ public enum HealthEvent: Sendable, Hashable {
         case disk(name: String, status: HealthStatus)
     }
 
+    public enum PoolChange: Sendable, Hashable {
+        case started(StoragePoolInfo.Activity)
+        /// Finished; `status` tells whether the pool is healthy again.
+        case finished(StoragePoolInfo.Activity, status: HealthStatus)
+    }
+
     case storageProblems([StorageProblem])
     /// Names of packages with an update that was not known at the last run.
     case packageUpdates([String])
@@ -15,17 +21,26 @@ public enum HealthEvent: Sendable, Hashable {
     case containerFailed(name: String, exitCode: Int)
     /// A Hyper Backup task whose last run failed, or finished with skipped files (`partial`).
     case backupFailed(task: String, partial: Bool)
+    /// A repair, expansion or check of a storage pool started or ended.
+    case poolActivity(name: String, PoolChange)
+    /// `charge` 0…1
+    case upsOnBattery(name: String, charge: Double?)
+    case upsBackOnline(name: String)
+    /// A certificate in use that expires soon (or has expired).
+    case certificateExpiring(name: String, validUntil: Date)
 }
 
 extension NotificationMatrix {
     public func allows(_ event: HealthEvent) -> Bool {
         switch event {
-        case .storageProblems: storageProblems
+        case .storageProblems, .poolActivity: storageProblems
         case .packageUpdates: packageUpdates
         case .systemUpdate: systemUpdates
         case .containerFailed: containerFailures
         // Not part of the matrix (its stored shape stays as it is); see `ServerProfile.allowsNotification`.
         case .backupFailed: true
+        // App-wide options on this device; the caller only passes in what the user wants to hear about.
+        case .upsOnBattery, .upsBackOnline, .certificateExpiring: true
         }
     }
 }
@@ -51,6 +66,11 @@ public struct HealthState: Codable, Sendable, Hashable {
     public var failedContainers: Set<String>
     /// "task-id@time of the last run" of backups that were already reported.
     public var failedBackups: Set<String>
+    /// Pool id → what was running at the last run.
+    public var poolActivities: [String: StoragePoolInfo.Activity]
+    public var upsOnBattery: Bool
+    /// "certificate-id@expiry" of certificates that were already reported. A renewed one has a new expiry.
+    public var expiringCertificates: Set<String>
 
     public init(
         storageProblems: Set<String> = [],
@@ -58,7 +78,10 @@ public struct HealthState: Codable, Sendable, Hashable {
         knownSystemVersion: String? = nil,
         runningContainers: Set<String> = [],
         failedContainers: Set<String> = [],
-        failedBackups: Set<String> = []
+        failedBackups: Set<String> = [],
+        poolActivities: [String: StoragePoolInfo.Activity] = [:],
+        upsOnBattery: Bool = false,
+        expiringCertificates: Set<String> = []
     ) {
         self.storageProblems = storageProblems
         self.knownPackageUpdates = knownPackageUpdates
@@ -66,6 +89,23 @@ public struct HealthState: Codable, Sendable, Hashable {
         self.runningContainers = runningContainers
         self.failedContainers = failedContainers
         self.failedBackups = failedBackups
+        self.poolActivities = poolActivities
+        self.upsOnBattery = upsOnBattery
+        self.expiringCertificates = expiringCertificates
+    }
+
+    /// Every part is optional: a state saved by an older version keeps its baseline instead of being thrown away.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        storageProblems = try c.decodeIfPresent(Set<String>.self, forKey: .storageProblems) ?? []
+        knownPackageUpdates = try c.decodeIfPresent(Set<String>.self, forKey: .knownPackageUpdates) ?? []
+        knownSystemVersion = try c.decodeIfPresent(String.self, forKey: .knownSystemVersion)
+        runningContainers = try c.decodeIfPresent(Set<String>.self, forKey: .runningContainers) ?? []
+        failedContainers = try c.decodeIfPresent(Set<String>.self, forKey: .failedContainers) ?? []
+        failedBackups = try c.decodeIfPresent(Set<String>.self, forKey: .failedBackups) ?? []
+        poolActivities = try c.decodeIfPresent([String: StoragePoolInfo.Activity].self, forKey: .poolActivities) ?? [:]
+        upsOnBattery = try c.decodeIfPresent(Bool.self, forKey: .upsOnBattery) ?? false
+        expiringCertificates = try c.decodeIfPresent(Set<String>.self, forKey: .expiringCertificates) ?? []
     }
 }
 
@@ -84,7 +124,10 @@ public enum HealthEventDetector {
         updates: [UpdateItem]?,
         containers: [ContainerItem]?,
         backups: [BackupTask]? = nil,
-        volumeFullThreshold: Double = defaultVolumeFullThreshold
+        ups: UPSInfo? = nil,
+        certificates: [CertificateItem]? = nil,
+        volumeFullThreshold: Double = defaultVolumeFullThreshold,
+        now: Date = .now
     ) -> (state: HealthState, events: [HealthEvent]) {
         var state = previous ?? HealthState()
         var events: [HealthEvent] = []
@@ -103,11 +146,49 @@ public enum HealthEventDetector {
             for disk in snapshot.disks where disk.status.isProblem {
                 open["disk/\(disk.id)/\(disk.status.rawValue)"] = .disk(name: disk.name, status: disk.status)
             }
+            for pool in snapshot.pools ?? [] where pool.status.isProblem {
+                open["pool/\(pool.id)/\(pool.status.rawValue)"] = .volume(name: pool.name, status: pool.status)
+            }
             let new = open.filter { !state.storageProblems.contains($0.key) }
             if !new.isEmpty {
                 events.append(.storageProblems(new.sorted { $0.key < $1.key }.map(\.value)))
             }
             state.storageProblems = Set(open.keys)
+        }
+
+        if let pools = snapshot?.pools {
+            for pool in pools {
+                let before = state.poolActivities[pool.id]
+                if let before, before != pool.activity {
+                    events.append(.poolActivity(name: pool.name, .finished(before, status: pool.status)))
+                }
+                if let activity = pool.activity, activity != before {
+                    events.append(.poolActivity(name: pool.name, .started(activity)))
+                }
+            }
+            state.poolActivities = pools.reduce(into: [:]) { $0[$1.id] = $1.activity }
+        }
+
+        if let ups, ups.power != .unknown {
+            if ups.power.isOnBattery, !state.upsOnBattery {
+                events.append(.upsOnBattery(name: ups.name, charge: ups.charge))
+            } else if !ups.power.isOnBattery, state.upsOnBattery {
+                events.append(.upsBackOnline(name: ups.name))
+            }
+            state.upsOnBattery = ups.power.isOnBattery
+        }
+
+        if let certificates {
+            var reported: Set<String> = []
+            for certificate in certificates where certificate.isInUse && certificate.expiresSoon(at: now) {
+                guard let validUntil = certificate.validUntil else { continue }
+                let key = "\(certificate.id)@\(Int(validUntil.timeIntervalSince1970))"
+                reported.insert(key)
+                if !state.expiringCertificates.contains(key) {
+                    events.append(.certificateExpiring(name: certificate.name, validUntil: validUntil))
+                }
+            }
+            state.expiringCertificates = reported
         }
 
         if let updates {

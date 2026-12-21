@@ -167,5 +167,9 @@ enum DSMEndpoints {
         (.replication, Replication.api),
         (.notifications, Notify.api),
         (.securityAdvisor, SecurityScan.statusAPI),
+        (.ups, UPS.api),
+        (.certificates, Certificate.api),
+        (.autoBlock, AutoBlock.api),
+        (.taskScheduler, TaskScheduler.api),
     ]
 }

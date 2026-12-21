@@ -1,0 +1,4 @@
+{"success":true,"data":[
+ {"exit_code":0,"exit_type":"normal","start_time":"2026-12-20 00:00:01","stop_time":"2026-12-20 00:00:02","timestamp":"1797206401"},
+ {"exit_code":127,"exit_type":"by_signal","start_time":"2026-12-21 00:00:01","stop_time":"2026-12-21 00:00:06","timestamp":"1797292801"}
+]}

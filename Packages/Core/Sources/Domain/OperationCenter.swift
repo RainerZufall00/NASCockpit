@@ -17,6 +17,7 @@ public final class OperationCenter {
         case power(PowerAction)
         case fileTransfer(TransferMode, path: String)
         case fileDelete(path: String)
+        case fileUpload(folder: String, name: String)
         case guest(GuestAction, id: String)
         case guestSnapshot(GuestSnapshotAction, guestID: String, name: String)
         case refreshCatalog
@@ -24,6 +25,15 @@ public final class OperationCenter {
         case snapshot(share: String)
         case replicationSync(planID: String)
         case securityScan
+        case taskRun(taskID: Int)
+        case imagePull(String)
+        case imageDelete(String)
+
+        /// Stopping an upload leaves nothing half done on the NAS; everything else runs to its end.
+        public var isCancellable: Bool {
+            if case .fileUpload = self { return true }
+            return false
+        }
     }
 
     public enum Status: Hashable, Sendable {
@@ -63,6 +73,8 @@ public final class OperationCenter {
     @ObservationIgnored public var onFinish: @MainActor (Operation) -> Void = { _ in }
 
     @ObservationIgnored private var tails: [ServerID: Task<Void, Never>] = [:]
+    /// The running work of operations that can be cancelled.
+    @ObservationIgnored private var running: [UUID: Task<Void, any Error>] = [:]
 
     public init() {}
 
@@ -96,13 +108,16 @@ public final class OperationCenter {
         let previous = tails[serverID]
         tails[serverID] = Task { [weak self] in
             await previous?.value
-            guard let self else { return }
+            guard let self, self.operations.contains(where: { $0.id == id }) else { return }
             self.update(id) { $0.status = .running(progress: nil) }
             let progress: ProgressHandler = { [weak self] value in
                 Task { @MainActor in self?.reportProgress(value, for: id) }
             }
+            let job = Task { try await work(progress) }
+            if kind.isCancellable { self.running[id] = job }
+            defer { self.running[id] = nil }
             do {
-                try await work(progress)
+                try await job.value
                 self.update(id) {
                     $0.status = .succeeded
                     $0.finishedAt = .now
@@ -119,6 +134,16 @@ public final class OperationCenter {
             }
         }
         return id
+    }
+
+    /// Stops a cancellable operation. One that has not started yet is dropped from the queue.
+    public func cancel(_ id: UUID) {
+        guard let operation = operations.first(where: { $0.id == id }), operation.kind.isCancellable else { return }
+        if operation.status == .queued {
+            operations.removeAll { $0.id == id }
+        } else {
+            running[id]?.cancel()
+        }
     }
 
     /// Waits until all queued operations of a NAS are done (used by tests and the bulk flow).

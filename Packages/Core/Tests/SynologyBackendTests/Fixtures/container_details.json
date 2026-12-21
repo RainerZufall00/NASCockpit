@@ -1,0 +1,8 @@
+{"success":true,"data":{"details":{
+ "Config":{"Env":["VAULT_TOKEN=abc=def","TZ=Europe/Berlin","EMPTY="],"ExposedPorts":{"8200/tcp":{},"9000/udp":{}},"Image":"hashicorp/vault:latest"},
+ "Created":"2026-05-25T17:57:06.296933361Z",
+ "HostConfig":{"PortBindings":{"8200/tcp":[{"HostIp":"","HostPort":"8205"},{"HostIp":"127.0.0.1","HostPort":"8206"}]},"RestartPolicy":{"MaximumRetryCount":5,"Name":"on-failure"}},
+ "Mounts":[{"Destination":"/vault/file","Mode":"rw","RW":true,"Source":"/volume1/docker/vault/data","Type":"bind"},{"Destination":"/etc/localtime","Mode":"ro","RW":false,"Source":"/etc/localtime","Type":"bind"},{"Destination":"/cache","Name":"vault_cache","RW":true,"Source":"/volume1/@docker/volumes/vault_cache/_data","Type":"volume"}],
+ "NetworkSettings":{"Networks":{"vault_default":{"Aliases":null,"IPAddress":"172.22.0.2"}}},
+ "RestartCount":5,"State":{"Health":{"FailingStreak":0,"Log":[],"Status":"unhealthy"},"Status":"running"}
+},"profile":{"name":"vault"}}}

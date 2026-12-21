@@ -89,6 +89,7 @@ enum DSMMapping {
             diskWriteBytesPerSecond: utilization?.disk?.total?.writeBytes,
             volumes: volumes,
             disks: disks,
+            pools: storage.map { pools($0.pools) },
             capturedAt: capturedAt
         )
     }

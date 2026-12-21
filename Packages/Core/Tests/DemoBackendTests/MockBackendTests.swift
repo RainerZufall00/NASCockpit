@@ -166,4 +166,57 @@ struct MockBackendTests {
         let backend = MockBackend(spec: DemoData.spec(for: DemoData.proxmoxID)!, latency: .zero, startConnected: true)
         await #expect(throws: BackendError.notSupported) { try await backend.securityReport() }
     }
+
+    // MARK: Files, tasks, images
+
+    private func demo() -> MockBackend {
+        MockBackend(spec: DemoData.servers[0], latency: .zero, startConnected: true, actionDuration: 0)
+    }
+
+    @Test func renamesAFolderWithItsContents() async throws {
+        let backend = demo()
+        try await backend.rename("/home/Documents", to: "Papers")
+        #expect(try await backend.folderContents("/home").map(\.name).contains("Papers"))
+        #expect(try await backend.folderContents("/home").map(\.name).contains("Documents") == false)
+        #expect(try await backend.folderContents("/home/Papers").contains { $0.path == "/home/Papers/Lease.pdf" })
+        await #expect(throws: BackendError.self) { try await backend.rename("/home/Papers", to: "archive") }
+    }
+
+    @Test func searchesSubfolders() async throws {
+        let result = try await demo().searchFiles("lease", in: ["/home"])
+        #expect(result.items.map(\.path) == ["/home/Documents/Lease.pdf"])
+        #expect(try await demo().searchFiles("lease", in: ["/photo"]).items.isEmpty)
+    }
+
+    @Test func uploadsAndDownloads() async throws {
+        let backend = demo()
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let copy = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { for url in [file, copy] { try? FileManager.default.removeItem(at: url) } }
+        try Data("hello".utf8).write(to: file)
+        try await backend.upload(file, named: "hello.txt", to: "/home", replacing: false) { _ in }
+        #expect(try await backend.folderContents("/home").first { $0.name == "hello.txt" }?.size == 5)
+        await #expect(throws: BackendError.self) { try await backend.upload(file, named: "Hello.txt", to: "/home", replacing: false) { _ in } }
+        try await backend.upload(file, named: "hello.txt", to: "/home", replacing: true) { _ in }
+        #expect(try await backend.folderContents("/home").count { $0.name == "hello.txt" } == 1)
+        try await backend.download("/home/hello.txt", to: copy) { _ in }
+        #expect(FileManager.default.fileExists(atPath: copy.path()))
+    }
+
+    @Test func unblocksRunsAndPulls() async throws {
+        let backend = demo()
+        try await backend.unblock("203.0.113.45")
+        #expect(try await backend.blockedAddresses().map(\.address).contains("203.0.113.45") == false)
+
+        let task = try #require(try await backend.scheduledTasks().last)
+        #expect(try await backend.runs(ofTask: task).isEmpty)
+        try await backend.run(task)
+        #expect(try await backend.runs(ofTask: task).count == 1)
+
+        let unused = try #require(try await backend.containerImages().first { $0.usedBy.isEmpty })
+        try await backend.deleteImage(unused.repository, tag: unused.tag)
+        #expect(try await backend.containerImages().contains { $0.id == unused.id } == false)
+        try await backend.pullImage("nginx", tag: "latest") { _ in }
+        #expect(try await backend.containerImages().contains { $0.reference == "nginx:latest" })
+    }
 }

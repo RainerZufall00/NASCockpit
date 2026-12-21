@@ -65,6 +65,58 @@ public struct ActiveConnection: Identifiable, Sendable, Hashable {
     }
 }
 
+/// An address DSM refuses after too many failed sign-ins (Auto Block), or that an admin blocked.
+public struct BlockedAddress: Identifiable, Sendable, Hashable {
+    public var id: String { address }
+    public var address: String
+    public var blockedAt: Date?
+    /// `nil`: blocked until someone removes it.
+    public var expires: Date?
+
+    public init(address: String, blockedAt: Date? = nil, expires: Date? = nil) {
+        self.address = address
+        self.blockedAt = blockedAt
+        self.expires = expires
+    }
+}
+
+/// A task of the DSM Task Scheduler.
+public struct ScheduledTask: Identifiable, Sendable, Hashable {
+    public var id: Int
+    public var name: String
+    /// What it does, e.g. "Run: rsync …".
+    public var action: String?
+    public var owner: String
+    public var isEnabled: Bool
+    public var nextRun: Date?
+
+    public init(id: Int, name: String, action: String? = nil, owner: String, isEnabled: Bool, nextRun: Date? = nil) {
+        self.id = id
+        self.name = name
+        self.action = action
+        self.owner = owner
+        self.isEnabled = isEnabled
+        self.nextRun = nextRun
+    }
+}
+
+/// One past run of a scheduled task.
+public struct ScheduledTaskRun: Identifiable, Sendable, Hashable {
+    public var id: String
+    public var started: Date?
+    public var finished: Date?
+    public var exitCode: Int?
+
+    public init(id: String, started: Date?, finished: Date?, exitCode: Int?) {
+        self.id = id
+        self.started = started
+        self.finished = finished
+        self.exitCode = exitCode
+    }
+
+    public var hasFailed: Bool { (exitCode ?? 0) != 0 }
+}
+
 public enum PowerAction: String, Sendable, Hashable {
     case restart, shutDown
 }

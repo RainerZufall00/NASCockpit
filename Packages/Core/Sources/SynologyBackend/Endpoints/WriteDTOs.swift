@@ -68,7 +68,7 @@ struct ContainerListDTO: Decodable, Sendable {
         let startedAt: String?
         let project: String?
 
-        private enum CodingKeys: String, CodingKey { case name, image, status, State, exitCode, startedAt, labels }
+        private enum CodingKeys: String, CodingKey { case name, image, status, State, exitCode, startedAt, labels, Labels }
         private enum StateKeys: String, CodingKey { case Status, ExitCode, StartedAt }
 
         init(from decoder: any Decoder) throws {
@@ -82,7 +82,8 @@ struct ContainerListDTO: Decodable, Sendable {
             status = c.lossyString(.status) ?? state?.lossyString(.Status)
             exitCode = state?.lossyInt(.ExitCode) ?? c.lossyInt(.exitCode)
             startedAt = state?.lossyString(.StartedAt) ?? c.lossyString(.startedAt)
-            let labels = try? c.nestedContainer(keyedBy: AnyKey.self, forKey: .labels)
+            // Container Manager 24 sends "Labels".
+            let labels = (try? c.nestedContainer(keyedBy: AnyKey.self, forKey: .Labels)) ?? (try? c.nestedContainer(keyedBy: AnyKey.self, forKey: .labels))
             project = labels?.lossyString(AnyKey("com.docker.compose.project"))
         }
     }

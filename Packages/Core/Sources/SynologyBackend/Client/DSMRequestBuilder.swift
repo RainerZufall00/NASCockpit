@@ -53,6 +53,43 @@ enum DSMRequestBuilder {
         return request
     }
 
+    /// `multipart/form-data` upload. The call itself goes into the query, the fields and the file into the body
+    /// (see `writeMultipart`), which the transport streams from disk.
+    static func upload(address: ServerAddress, path: String, params: [String: String], boundary: String, session: DSMSession?) throws -> URLRequest {
+        // The timeout counts time without any traffic; DSM needs a moment to store a large file at the end.
+        var request = try self.request(address: address, path: path, params: params, isWrite: false, timeout: 600, session: session)
+        request.httpMethod = "POST"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        return request
+    }
+
+    /// Writes the multipart body for one file. DSM wants the fields before the file.
+    static func writeMultipart(fields: [(String, String)], file: URL, fileName: String, boundary: String, to destination: URL) throws {
+        var head = ""
+        for (name, value) in fields {
+            head += "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n"
+        }
+        // Quotes and line breaks would end the header early; browsers escape them the same way.
+        let safeName = fileName
+            .replacing("\"", with: "%22")
+            .replacing("\r", with: "%0D")
+            .replacing("\n", with: "%0A")
+        head += "--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\n"
+        head += "Content-Type: application/octet-stream\r\n\r\n"
+
+        let source = try FileHandle(forReadingFrom: file)
+        defer { try? source.close() }
+        try Data(head.utf8).write(to: destination)
+        let output = try FileHandle(forWritingTo: destination)
+        defer { try? output.close() }
+        try output.seekToEnd()
+        while let chunk = try source.read(upToCount: 1 << 20), !chunk.isEmpty {
+            try Task.checkCancellation()
+            try output.write(contentsOf: chunk)
+        }
+        try output.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
+    }
+
     static func formEncode(_ params: [String: String]) -> String {
         params
             .sorted { $0.key < $1.key }

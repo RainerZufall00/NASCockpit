@@ -63,7 +63,7 @@ actor DSMConnection {
     var capabilities: Set<Capability> {
         guard let catalog else { return [] }
         var found = Set(DSMEndpoints.capabilityAPIs.compactMap { catalog.supports($0.1) ? $0.0 : nil })
-        let controlPanel: Set<Capability> = [.updateSettings, .users, .terminal, .power, .connections]
+        let controlPanel: Set<Capability> = [.updateSettings, .users, .terminal, .power, .connections, .autoBlock, .taskScheduler, .certificates, .ups]
         if !found.isDisjoint(with: controlPanel) { found.insert(.settings) }
         return found
     }
@@ -130,6 +130,39 @@ actor DSMConnection {
     // MARK: Calls
 
     func call<R: Decodable & Sendable>(_ endpoint: DSMEndpoint<R>) async throws -> R {
+        try await withSession(isWrite: endpoint.isWrite) { try await self.perform(endpoint, session: $0) }
+    }
+
+    /// Saves the answer to a file. DSM reports errors as a small JSON answer instead of the file.
+    func download(_ endpoint: DSMEndpoint<EmptyResponse>, to destination: URL, progress: @escaping ProgressHandler) async throws {
+        try await withSession(isWrite: false) { session in
+            let request = try self.makeRequest(for: endpoint, session: session)
+            let result = try await self.transferred { try await self.transport.download(request, progress: progress) }
+            defer { try? FileManager.default.removeItem(at: result.file) }
+            guard (200..<300).contains(result.status) else { throw DSMError.transport(.httpStatus(result.status)) }
+            if !result.isAttachment, let size = try? result.file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 65_536,
+               let status = try? JSONDecoder().decode(DSMStatus.self, from: Data(contentsOf: result.file)), !status.success {
+                throw DSMError.from(code: status.error?.code ?? 100, api: endpoint.api)
+            }
+            try FileManager.default.moveItem(at: result.file, to: destination)
+        }
+    }
+
+    /// Sends a prepared multipart body. Like every write, it is not repeated when the connection drops.
+    func upload(_ endpoint: DSMEndpoint<EmptyResponse>, body: URL, boundary: String, progress: @escaping ProgressHandler) async throws {
+        try await withSession(isWrite: true) { session in
+            guard let address = self.activeAddress else { throw DSMError.notConnected }
+            let (path, params) = try self.resolved(endpoint)
+            let request = try DSMRequestBuilder.upload(address: address, path: path, params: params, boundary: boundary, session: session)
+            let response = try await self.transferred { try await self.transport.upload(request, body: body, progress: progress) }
+            guard response.isSuccess else { throw DSMError.transport(.httpStatus(response.status)) }
+            _ = try DSMDecoding.decode(response.body, api: endpoint.api, as: EmptyResponse.self)
+        }
+    }
+
+    /// Runs a request with the current session: one re-login when DSM ended it, one new address selection
+    /// when a read lost the connection.
+    private func withSession<R: Sendable>(isWrite: Bool, _ body: (DSMSession) async throws -> R) async throws -> R {
         var didReauthenticate = false
         var didReselect = false
 
@@ -140,7 +173,7 @@ actor DSMConnection {
             guard let usedSession = session else { throw DSMError.notConnected }
 
             do {
-                return try await perform(endpoint, session: usedSession)
+                return try await body(usedSession)
             } catch let error as DSMError {
                 if error.isSessionError {
                     // At most one re-login per request, never a loop (DSM Auto Block).
@@ -157,7 +190,7 @@ actor DSMConnection {
                     }
                     continue
                 }
-                if error.isConnectivityError, !didReselect, !endpoint.isWrite {
+                if error.isConnectivityError, !didReselect, !isWrite {
                     didReselect = true
                     try await reselectAddress()
                     continue
@@ -408,15 +441,25 @@ actor DSMConnection {
     // MARK: Transport
 
     private func perform<R: Decodable & Sendable>(_ endpoint: DSMEndpoint<R>, session: DSMSession?) async throws -> R {
+        let request = try makeRequest(for: endpoint, session: session)
+        let data = try await sendRaw(request)
+        return try DSMDecoding.decode(data, api: endpoint.api, as: R.self)
+    }
+
+    /// Path and complete parameters of a call, in the highest version app and NAS share.
+    private func resolved<R>(_ endpoint: DSMEndpoint<R>) throws -> (path: String, params: [String: String]) {
         guard let catalog else { throw DSMError.notConnected }
         let (path, version) = try catalog.resolve(api: endpoint.api, versions: endpoint.versions)
         var params = endpoint.params
         params["api"] = endpoint.api
         params["version"] = String(version)
         params["method"] = endpoint.method
-        let request = try makeRequest(path: path, params: params, isWrite: endpoint.isWrite, timeout: endpoint.timeout, session: session)
-        let data = try await sendRaw(request)
-        return try DSMDecoding.decode(data, api: endpoint.api, as: R.self)
+        return (path, params)
+    }
+
+    private func makeRequest<R>(for endpoint: DSMEndpoint<R>, session: DSMSession?) throws -> URLRequest {
+        let (path, params) = try resolved(endpoint)
+        return try makeRequest(path: path, params: params, isWrite: endpoint.isWrite, timeout: endpoint.timeout, session: session)
     }
 
     private func makeRequest(path: String, params: [String: String], isWrite: Bool, timeout: TimeInterval, session: DSMSession?) throws -> URLRequest {
@@ -425,8 +468,13 @@ actor DSMConnection {
     }
 
     private func sendRaw(_ request: URLRequest) async throws -> Data {
+        try await transferred { try await transport.send(request) }
+    }
+
+    /// Transport errors as `DSMError`.
+    private func transferred<T: Sendable>(_ body: () async throws -> T) async throws -> T {
         do {
-            return try await transport.send(request)
+            return try await body()
         } catch let error as TransportError {
             throw DSMError.transport(error)
         } catch {

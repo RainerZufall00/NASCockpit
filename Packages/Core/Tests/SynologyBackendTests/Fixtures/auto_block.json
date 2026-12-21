@@ -1,0 +1,5 @@
+{"success":true,"data":{"ip_info":[
+ {"ip":"198.51.100.7","record_date":"2026/12/01 08:15:00","expire_date":"0","is_public_ip":true,"country":"NL"},
+ {"ip":"2001:db8::1","record_date":1796558400,"expire_date":1797163200,"is_public_ip":true},
+ {"record_date":"2026/12/01 08:15:00"}
+],"offset":0,"total":2}}

@@ -84,4 +84,26 @@ struct OperationCenterTests {
         center.clearFinished()
         #expect(center.operations.isEmpty)
     }
+
+    @Test func cancelsUploadsOnly() async throws {
+        let center = OperationCenter()
+        let timeline = Timeline()
+        let upload = center.enqueue(serverID: serverA, serverName: "A", kind: .fileUpload(folder: "/photo", name: "a.mov"), title: "a") { _ in
+            timeline.log("running")
+            try await Task.sleep(for: .seconds(30))
+        }
+        let waiting = center.enqueue(serverID: serverA, serverName: "A", kind: .fileUpload(folder: "/photo", name: "b.mov"), title: "b") { _ in timeline.log("never") }
+        let delete = center.enqueue(serverID: serverA, serverName: "A", kind: .fileDelete(path: "/photo/c"), title: "c") { _ in timeline.log("deleted") }
+        while timeline.all.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+
+        center.cancel(waiting)
+        center.cancel(delete)
+        center.cancel(upload)
+        await center.waitUntilIdle(serverA)
+
+        #expect(timeline.all == ["running", "deleted"])
+        #expect(center.operations.map(\.id) == [upload, delete])
+        #expect(center.operations[0].status == .failed(.cancelled))
+        #expect(center.operations[1].status == .succeeded)
+    }
 }

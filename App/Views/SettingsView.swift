@@ -333,6 +333,8 @@ struct BackgroundSettingsView: View {
 /// App-wide options for the notifications of the background refresh.
 struct NotificationOptionsSection: View {
     @AppStorage(NotificationPreferences.volumeThresholdKey) private var volumeThreshold = HealthEventDetector.defaultVolumeFullThreshold
+    @AppStorage(NotificationPreferences.upsKey) private var ups = true
+    @AppStorage(NotificationPreferences.certificatesKey) private var certificates = true
     @AppStorage(NotificationPreferences.quietHoursEnabledKey) private var quietHours = false
     @AppStorage(NotificationPreferences.quietHoursStartKey) private var quietStart = NotificationPreferences.defaultQuietStart
     @AppStorage(NotificationPreferences.quietHoursEndKey) private var quietEnd = NotificationPreferences.defaultQuietEnd
@@ -346,6 +348,12 @@ struct NotificationOptionsSection: View {
             } label: {
                 Label("Volume Warning Above", systemImage: "chart.pie")
             }
+            Toggle(isOn: $ups) {
+                Label("UPS on Battery", systemImage: "bolt.slash")
+            }
+            Toggle(isOn: $certificates) {
+                Label("Expiring Certificates", systemImage: "checkmark.seal")
+            }
             Toggle(isOn: $quietHours.animation()) {
                 Label("Quiet Hours", systemImage: "moon")
             }
@@ -356,7 +364,7 @@ struct NotificationOptionsSection: View {
         } header: {
             Text("Notification Options")
         } footer: {
-            Text("During quiet hours notifications arrive silently and do not light up the screen. Nothing is held back.")
+            Text("Certificates are reported 14 days before they expire. iOS decides when the app checks in the background, usually a few times a day, so a short power failure can go unnoticed.\n\nDuring quiet hours notifications arrive silently and do not light up the screen. Nothing is held back.")
         }
     }
 

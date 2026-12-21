@@ -123,13 +123,16 @@ struct FileListDTO: Decodable, Sendable {
 
     let entries: [Entry]
     let total: Int?
+    /// Only in search results.
+    let finished: Bool?
 
-    private enum CodingKeys: String, CodingKey { case shares, files, total }
+    private enum CodingKeys: String, CodingKey { case shares, files, total, finished }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let shares = c.lossyArray(Entry.self, .shares)
         entries = (shares.isEmpty ? c.lossyArray(Entry.self, .files) : shares).filter { !$0.path.isEmpty }
         total = c.lossyInt(.total)
+        finished = c.lossyBool(.finished)
     }
 }

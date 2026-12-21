@@ -219,15 +219,47 @@ struct StorageDTO: Decodable, Sendable {
         }
     }
 
+    /// `progress` is `{"step": "none", "percent": "-1"}` while nothing runs.
+    struct Pool: Decodable, Sendable {
+        let id: String
+        let number: String?
+        let status: String?
+        let deviceType: String?
+        let progressStep: String?
+        let progressPercent: Double?
+        let remainingTime: Double?
+
+        private enum CodingKeys: String, CodingKey { case id, num_id, status, device_type, progress }
+        private enum ProgressKeys: String, CodingKey { case step, percent, remaining_time }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            guard let id = c.lossyString(.id) else {
+                throw DecodingError.keyNotFound(CodingKeys.id, .init(codingPath: c.codingPath, debugDescription: "pool without id"))
+            }
+            self.id = id
+            let digits = id.filter(\.isNumber)
+            number = c.lossyString(.num_id) ?? (digits.isEmpty ? nil : digits)
+            status = c.lossyString(.status)
+            deviceType = c.lossyString(.device_type)
+            let progress = try? c.nestedContainer(keyedBy: ProgressKeys.self, forKey: .progress)
+            progressStep = progress?.lossyString(.step)
+            progressPercent = progress?.lossyDouble(.percent)
+            remainingTime = progress?.lossyDouble(.remaining_time)
+        }
+    }
+
     let volumes: [Volume]
     let disks: [Disk]
+    let pools: [Pool]
 
-    private enum CodingKeys: String, CodingKey { case volumes, disks }
+    private enum CodingKeys: String, CodingKey { case volumes, disks, storagePools }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         volumes = c.lossyArray(Volume.self, .volumes)
         disks = c.lossyArray(Disk.self, .disks)
+        pools = c.lossyArray(Pool.self, .storagePools)
     }
 }
 

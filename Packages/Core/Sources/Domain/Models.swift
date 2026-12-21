@@ -12,6 +12,11 @@ public enum Capability: String, Codable, Sendable, CaseIterable {
     case securityAdvisor
     // Control Panel areas, each detected separately.
     case updateSettings, users, terminal, power, connections
+    /// Addresses DSM blocked after failed sign-ins (Auto Block).
+    case autoBlock
+    case taskScheduler
+    case certificates
+    case ups
 }
 
 public enum ConnectionState: Sendable, Hashable {
@@ -101,6 +106,8 @@ public struct SystemSnapshot: Sendable, Hashable, Codable {
     public var diskWriteBytesPerSecond: Double?
     public var volumes: [VolumeInfo]
     public var disks: [DiskInfo]
+    /// Optional so snapshots cached by older versions still decode.
+    public var pools: [StoragePoolInfo]?
     public var capturedAt: Date
 
     public init(
@@ -117,6 +124,7 @@ public struct SystemSnapshot: Sendable, Hashable, Codable {
         diskWriteBytesPerSecond: Double? = nil,
         volumes: [VolumeInfo] = [],
         disks: [DiskInfo] = [],
+        pools: [StoragePoolInfo]? = nil,
         capturedAt: Date = .now
     ) {
         self.model = model
@@ -132,6 +140,7 @@ public struct SystemSnapshot: Sendable, Hashable, Codable {
         self.diskWriteBytesPerSecond = diskWriteBytesPerSecond
         self.volumes = volumes
         self.disks = disks
+        self.pools = pools
         self.capturedAt = capturedAt
     }
 

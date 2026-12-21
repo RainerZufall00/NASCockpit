@@ -38,6 +38,18 @@ public struct FileItem: Identifiable, Sendable, Hashable {
     }
 }
 
+/// Matches of a search through a folder and everything below it.
+public struct FileSearchResult: Sendable, Hashable {
+    public var items: [FileItem]
+    /// The NAS found more than the app loads.
+    public var isTruncated: Bool
+
+    public init(items: [FileItem], isTruncated: Bool = false) {
+        self.items = items
+        self.isTruncated = isTruncated
+    }
+}
+
 public enum TransferMode: String, Sendable, Hashable {
     case copy, move
 }
@@ -49,6 +61,32 @@ public enum FileValidation {
         if destination == "/" { return false }
         if mode == .move, destination == item.parentPath { return false }
         return true
+    }
+
+    /// "photo.jpg" → "photo 2.jpg", counting up until the name is free (case-insensitive, like DSM's shares).
+    public static func freeName(for name: String, existing: some Sequence<String>) -> String {
+        let taken = Set(existing.map { $0.lowercased() })
+        guard taken.contains(name.lowercased()) else { return name }
+        let path = name as NSString
+        let suffix = path.pathExtension.isEmpty ? "" : ".\(path.pathExtension)"
+        let base = suffix.isEmpty ? name : path.deletingPathExtension
+        var number = 2
+        while taken.contains("\(base) \(number)\(suffix)".lowercased()) { number += 1 }
+        return "\(base) \(number)\(suffix)"
+    }
+
+    /// Names for files uploaded together into a folder that already holds `existing`.
+    /// Only a name that was there before is replaced; two picked files never replace each other.
+    public static func uploadNames(for names: [String], existing: [String], replacing: Bool) -> [(name: String, replaces: Bool)] {
+        let present = Set(existing.map { $0.lowercased() })
+        var used: Set<String> = []
+        return names.map { name in
+            let key = name.lowercased()
+            if replacing, present.contains(key), used.insert(key).inserted { return (name, true) }
+            let free = freeName(for: name, existing: present.union(used))
+            used.insert(free.lowercased())
+            return (free, false)
+        }
     }
 
     /// DSM rejects these characters in file names.

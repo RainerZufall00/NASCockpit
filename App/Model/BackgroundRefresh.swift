@@ -70,6 +70,8 @@ enum NotificationPreferences {
     static let quietHoursEnabledKey = "notifications.quietHours.enabled"
     static let quietHoursStartKey = "notifications.quietHours.start"
     static let quietHoursEndKey = "notifications.quietHours.end"
+    static let upsKey = "notifications.ups"
+    static let certificatesKey = "notifications.certificates"
 
     static let volumeThresholds = [0.8, 0.85, 0.9, 0.95]
     static let defaultQuietStart = 22 * 60
@@ -79,6 +81,10 @@ enum NotificationPreferences {
         let value = UserDefaults.standard.double(forKey: volumeThresholdKey)
         return volumeThresholds.contains(value) ? value : HealthEventDetector.defaultVolumeFullThreshold
     }
+
+    /// Both are on until the user turns them off.
+    static var notifiesUPS: Bool { UserDefaults.standard.object(forKey: upsKey) as? Bool ?? true }
+    static var notifiesCertificates: Bool { UserDefaults.standard.object(forKey: certificatesKey) as? Bool ?? true }
 
     /// During quiet hours notifications still arrive, but without sound and without lighting up the screen.
     static func isQuiet(at date: Date = .now, calendar: Calendar = .current, defaults: UserDefaults = .standard) -> Bool {
@@ -148,6 +154,16 @@ struct BackgroundRefresher: Sendable {
         } else {
             nil
         }
+        let ups: UPSInfo? = if capabilities.contains(.ups), NotificationPreferences.notifiesUPS, clock.now - start < budget {
+            try? await backend.upsStatus()
+        } else {
+            nil
+        }
+        let certificates: [CertificateItem]? = if capabilities.contains(.certificates), NotificationPreferences.notifiesCertificates, clock.now - start < budget {
+            try? await backend.certificates()
+        } else {
+            nil
+        }
         await backend.disconnect()
 
         await writeStatus(profile) { status in
@@ -163,7 +179,7 @@ struct BackgroundRefresher: Sendable {
         let events = await state.update(id) { entry in
             let result = HealthEventDetector.evaluate(
                 previous: entry.health, snapshot: snapshot, updates: updates, containers: containers,
-                backups: backups, volumeFullThreshold: threshold
+                backups: backups, ups: ups, certificates: certificates, volumeFullThreshold: threshold
             )
             entry.health = result.state
             entry.lastRun = .now
@@ -233,6 +249,25 @@ struct BackgroundRefresher: Sendable {
                 ? String(localized: "\(name): Backup finished with skipped files")
                 : String(localized: "\(name): Backup failed")
             content.body = task
+        case .poolActivity(let pool, .started(let activity)):
+            content.title = String(localized: "\(name): \(pool)")
+            content.body = activity.startedText
+        case .poolActivity(let pool, .finished(let activity, let status)):
+            content.title = String(localized: "\(name): \(pool)")
+            content.body = status.isProblem ? String(localized: "\(activity.finishedText) The storage pool still reports a problem.") : activity.finishedText
+        case .upsOnBattery(let ups, let charge):
+            content.title = String(localized: "\(name): Running on battery")
+            content.body = charge.map { String(localized: "\(ups) has no mains power. Battery at \($0.formatted(.percent.precision(.fractionLength(0)))).") }
+                ?? String(localized: "\(ups) has no mains power.")
+        case .upsBackOnline(let ups):
+            content.title = String(localized: "\(name): Mains power is back")
+            content.body = ups
+        case .certificateExpiring(let certificate, let validUntil):
+            let date = validUntil.formatted(date: .long, time: .omitted)
+            content.title = String(localized: "\(name): Certificate")
+            content.body = validUntil <= .now
+                ? String(localized: "“\(certificate)” expired on \(date).")
+                : String(localized: "“\(certificate)” expires on \(date).")
         }
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         try? await UNUserNotificationCenter.current().add(request)
@@ -252,6 +287,28 @@ struct BackgroundRefresher: Sendable {
             status == .crashed
                 ? String(localized: "\(name) has failed.")
                 : String(localized: "\(name) reports a warning.")
+        }
+    }
+}
+
+private extension StoragePoolInfo.Activity {
+    var startedText: String {
+        switch self {
+        case .repairing: String(localized: "Repair started.")
+        case .expanding: String(localized: "Expansion started.")
+        case .migrating: String(localized: "RAID type change started.")
+        case .checking: String(localized: "Data scrubbing started.")
+        case .other: String(localized: "The NAS is working on this storage pool.")
+        }
+    }
+
+    var finishedText: String {
+        switch self {
+        case .repairing: String(localized: "Repair finished.")
+        case .expanding: String(localized: "Expansion finished.")
+        case .migrating: String(localized: "RAID type change finished.")
+        case .checking: String(localized: "Data scrubbing finished.")
+        case .other: String(localized: "The work on this storage pool is finished.")
         }
     }
 }

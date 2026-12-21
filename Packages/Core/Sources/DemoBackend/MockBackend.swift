@@ -26,6 +26,9 @@ public actor MockBackend: ServerBackend {
     private var updatePolicy: UpdatePolicy = .importantOnly
     private var userList: [NASUser] = DemoData.users
     private var sshEnabled = false
+    private var blocked: [BlockedAddress] = DemoData.blockedAddresses()
+    private var taskRuns: [Int: [ScheduledTaskRun]] = [:]
+    private var imageList: [ContainerImage] = DemoData.images()
     private var tree: [String: [FileItem]] = DemoData.fileTree()
     private var backups: [BackupTask]
     private var snapshotShares: [ShareSnapshots] = DemoData.shareSnapshots()
@@ -115,6 +118,7 @@ public actor MockBackend: ServerBackend {
                 disk.temperature = disk.temperature.map { $0 + wave(25, 1).rounded() }
                 return disk
             },
+            pools: DemoData.pools(for: serverID),
             capturedAt: .now
         )
     }
@@ -298,6 +302,54 @@ public actor MockBackend: ServerBackend {
         return lines
     }
 
+    public func containerDetails(_ name: String) async throws -> ContainerDetails {
+        try requireConnection()
+        try await Task.sleep(for: latency)
+        guard let container = containerList.first(where: { $0.name == name }) else { throw BackendError.notSupported }
+        return DemoData.containerDetails(for: container)
+    }
+
+    public func containerImages() async throws -> [ContainerImage] {
+        try requireConnection()
+        try await Task.sleep(for: latency)
+        return imageList.map { image in
+            var image = image
+            image.usedBy = containerList.filter { $0.image == image.reference }.map(\.name)
+            return image
+        }
+    }
+
+    public func containerNetworks() async throws -> [ContainerNetwork] {
+        try requireConnection()
+        try await Task.sleep(for: latency)
+        let projects = projectList.enumerated().map { index, project in
+            ContainerNetwork(id: project.id, name: "\(project.name)_default", driver: "bridge", subnet: "172.\(20 + index).0.0/16", gateway: "172.\(20 + index).0.1", containerNames: project.containerNames)
+        }
+        let grouped = Set(projectList.flatMap(\.containerNames))
+        return [
+            ContainerNetwork(id: "bridge", name: "bridge", driver: "bridge", subnet: "172.17.0.0/16", gateway: "172.17.0.1", containerNames: containerList.map(\.name).filter { !grouped.contains($0) }),
+            ContainerNetwork(id: "host", name: "host", driver: "host"),
+        ] + projects
+    }
+
+    public func pullImage(_ repository: String, tag: String, progress: @escaping ProgressHandler) async throws {
+        try requireConnection()
+        progress(nil)
+        try await simulate(seconds: 4)
+        if let index = imageList.firstIndex(where: { $0.repository == repository && $0.tag == tag }) {
+            imageList[index].hasUpdate = false
+            imageList[index].created = .now
+        } else {
+            imageList.append(ContainerImage(repository: repository, tag: tag, sizeBytes: 120_000_000, created: .now))
+        }
+    }
+
+    public func deleteImage(_ repository: String, tag: String) async throws {
+        try requireConnection()
+        try await simulate(seconds: 1)
+        imageList.removeAll { $0.repository == repository && $0.tag == tag }
+    }
+
     // MARK: Writes
 
     public func deniedActions() -> Set<WriteAction> {
@@ -420,6 +472,52 @@ public actor MockBackend: ServerBackend {
         spec.profile.username
     }
 
+    public func upsStatus() async throws -> UPSInfo? {
+        try requireConnection()
+        return serverID == DemoData.homeID ? UPSInfo(name: "APC Back-UPS 700", power: .online, charge: 1, runtime: 2_520) : nil
+    }
+
+    public func certificates() async throws -> [CertificateItem] {
+        try requireConnection()
+        try await Task.sleep(for: latency)
+        return DemoData.certificates()
+    }
+
+    public func blockedAddresses() async throws -> [BlockedAddress] {
+        try requireConnection()
+        try await Task.sleep(for: latency)
+        return blocked
+    }
+
+    public func unblock(_ address: String) async throws {
+        try requireConnection()
+        try await simulate(seconds: 0.6)
+        blocked.removeAll { $0.address == address }
+    }
+
+    public func scheduledTasks() async throws -> [ScheduledTask] {
+        try requireConnection()
+        try await Task.sleep(for: latency)
+        return DemoData.scheduledTasks()
+    }
+
+    public func runs(ofTask task: ScheduledTask) async throws -> [ScheduledTaskRun] {
+        try requireConnection()
+        try await Task.sleep(for: latency)
+        let nights = (1...5).map { day in
+            let start = Date.now.addingTimeInterval(-Double(day) * 86_400)
+            return ScheduledTaskRun(id: "\(day)", started: start, finished: start.addingTimeInterval(42), exitCode: day == 3 ? 1 : 0)
+        }
+        return (taskRuns[task.id] ?? []) + (task.isEnabled ? nights : [])
+    }
+
+    public func run(_ task: ScheduledTask) async throws {
+        try requireConnection()
+        try await simulate(seconds: 0.6)
+        let run = ScheduledTaskRun(id: UUID().uuidString, started: .now, finished: .now.addingTimeInterval(3), exitCode: 0)
+        taskRuns[task.id, default: []].insert(run, at: 0)
+    }
+
     // MARK: File Station
 
     public func sharedFolders() async throws -> [FileItem] {
@@ -463,6 +561,52 @@ public actor MockBackend: ServerBackend {
         guard !items.isEmpty else { throw BackendError.notSupported }
         try await simulate(seconds: items.contains(where: \.isDirectory) ? 2 : 0.8, steps: 8, progress: progress)
         for item in items { removeSubtree(item) }
+    }
+
+    public func rename(_ path: String, to name: String) async throws {
+        try requireConnection()
+        let parent = FileItem.parent(of: path)
+        guard FileValidation.isValidName(name), let item = tree[parent]?.first(where: { $0.path == path }) else { throw BackendError.notSupported }
+        try await simulate(seconds: 0.4)
+        let newPath = FileItem.join(parent, name)
+        // Compared by path, so changing only the case of a name works.
+        guard !(tree[parent] ?? []).contains(where: { $0.path != path && $0.name.lowercased() == name.lowercased() }) else {
+            throw BackendError.operationFailed(String(localized: "A file or folder with this name already exists."))
+        }
+        guard newPath != path else { return }
+        copySubtree(from: item, to: newPath)
+        if let index = tree[parent]?.firstIndex(where: { $0.path == newPath }) { tree[parent]?[index].name = name }
+        removeSubtree(item)
+    }
+
+    public func searchFiles(_ text: String, in folders: [String]) async throws -> FileSearchResult {
+        try requireConnection()
+        try await simulate(seconds: 0.8)
+        let matches = tree.values.joined().filter { item in
+            item.name.localizedCaseInsensitiveContains(text) && folders.contains { item.path.hasPrefix($0 == "/" ? "/" : $0 + "/") }
+        }
+        return FileSearchResult(items: FileItem.sorted(Array(matches)))
+    }
+
+    /// Every demo file is a short text, whatever its name says.
+    public func download(_ path: String, to destination: URL, progress: @escaping ProgressHandler) async throws {
+        try requireConnection()
+        guard tree[FileItem.parent(of: path)]?.contains(where: { $0.path == path }) == true else { throw BackendError.notSupported }
+        try await simulate(seconds: 1.2, steps: 8, progress: progress)
+        try Data("\(path)\n\n\(String(localized: "This is a sample file of the demo mode."))\n".utf8).write(to: destination)
+    }
+
+    public func upload(_ file: URL, named name: String, to folder: String, replacing: Bool, progress: @escaping ProgressHandler) async throws {
+        try requireConnection()
+        let path = FileItem.join(folder, name)
+        let exists = tree[folder]?.contains { $0.name.lowercased() == name.lowercased() } == true
+        guard replacing || !exists else {
+            throw BackendError.operationFailed(String(localized: "A file or folder with this name already exists."))
+        }
+        let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize
+        try await simulate(seconds: 2, steps: 10, progress: progress)
+        tree[folder]?.removeAll { $0.name.lowercased() == name.lowercased() }
+        tree[folder, default: []].append(FileItem(path: path, name: name, isDirectory: false, size: size.map(Int64.init), modified: .now))
     }
 
     // MARK: Hyper Backup

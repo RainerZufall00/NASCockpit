@@ -1,0 +1,5 @@
+{"success":true,"data":{"images":[
+ {"created":1745034718,"description":"","digest":"","id":"sha256:1430","remote_digest":"","repository":"koenkk/zigbee2mqtt","size":50509416,"tags":["latest","2.1"],"upgradable":true,"virtual_size":50509416},
+ {"created":1700000000,"id":"sha256:77aa","repository":"eclipse-mosquitto","size":"12000000","tags":["2"],"upgradable":false},
+ {"created":1600000000,"id":"sha256:dead","repository":"<none>","size":1,"tags":["<none>"],"upgradable":false}
+],"limit":3,"offset":0,"total":3}}

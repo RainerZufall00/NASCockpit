@@ -138,4 +138,68 @@ struct HealthEventTests {
         #expect(!matrix.allows(.systemUpdate(version: "1")))
         #expect(matrix.allows(.containerFailed(name: "a", exitCode: 1)))
     }
+
+    // MARK: Storage pools, UPS, certificates
+
+    private func pool(_ activity: StoragePoolInfo.Activity?, status: HealthStatus = .normal) -> SystemSnapshot {
+        var snapshot = snapshot()
+        snapshot.pools = [StoragePoolInfo(id: "pool_1", name: "Storage Pool 1", status: status, activity: activity, progress: activity == nil ? nil : 0.3)]
+        return snapshot
+    }
+
+    @Test func reportsStartAndEndOfARepairOnce() {
+        let start = HealthEventDetector.evaluate(previous: HealthState(), snapshot: pool(.repairing), updates: nil, containers: nil)
+        #expect(start.events == [.poolActivity(name: "Storage Pool 1", .started(.repairing))])
+        let during = HealthEventDetector.evaluate(previous: start.state, snapshot: pool(.repairing), updates: nil, containers: nil)
+        #expect(during.events.isEmpty)
+        // A run without the storage values says nothing about the repair.
+        let without = HealthEventDetector.evaluate(previous: during.state, snapshot: snapshot(), updates: nil, containers: nil)
+        #expect(without.events.isEmpty)
+        let end = HealthEventDetector.evaluate(previous: without.state, snapshot: pool(nil), updates: nil, containers: nil)
+        #expect(end.events == [.poolActivity(name: "Storage Pool 1", .finished(.repairing, status: .normal))])
+        #expect(end.state.poolActivities.isEmpty)
+    }
+
+    @Test func reportsADegradedPool() {
+        let result = HealthEventDetector.evaluate(previous: HealthState(), snapshot: pool(nil, status: .degraded), updates: nil, containers: nil)
+        #expect(result.events == [.storageProblems([.volume(name: "Storage Pool 1", status: .degraded)])])
+    }
+
+    @Test func reportsPowerFailureAndReturn() {
+        func ups(_ power: UPSInfo.Power) -> UPSInfo { UPSInfo(name: "UPS", power: power, charge: 0.8) }
+        let failure = HealthEventDetector.evaluate(previous: HealthState(), snapshot: nil, updates: nil, containers: nil, ups: ups(.onBattery))
+        #expect(failure.events == [.upsOnBattery(name: "UPS", charge: 0.8)])
+        let low = HealthEventDetector.evaluate(previous: failure.state, snapshot: nil, updates: nil, containers: nil, ups: ups(.lowBattery))
+        #expect(low.events.isEmpty)
+        let unknown = HealthEventDetector.evaluate(previous: low.state, snapshot: nil, updates: nil, containers: nil, ups: ups(.unknown))
+        #expect(unknown.events.isEmpty)
+        let back = HealthEventDetector.evaluate(previous: unknown.state, snapshot: nil, updates: nil, containers: nil, ups: ups(.online))
+        #expect(back.events == [.upsBackOnline(name: "UPS")])
+    }
+
+    @Test func reportsExpiringCertificatesOncePerExpiryDate() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func certificate(_ id: String, days: Double, services: [String] = ["DSM"]) -> CertificateItem {
+            CertificateItem(id: id, name: id, validUntil: now.addingTimeInterval(days * 86_400), services: services)
+        }
+        func evaluate(_ state: HealthState, _ certificates: [CertificateItem]) -> (events: [HealthEvent], state: HealthState) {
+            HealthEventDetector.evaluate(previous: state, snapshot: nil, updates: nil, containers: nil, certificates: certificates, now: now)
+        }
+        let first = evaluate(HealthState(), [certificate("soon", days: 9), certificate("later", days: 40), certificate("unused", days: 2, services: [])])
+        #expect(first.events == [.certificateExpiring(name: "soon", validUntil: now.addingTimeInterval(9 * 86_400))])
+        #expect(evaluate(first.state, [certificate("soon", days: 9)]).events.isEmpty)
+        let renewed = evaluate(first.state, [certificate("soon", days: 90)])
+        #expect(renewed.events.isEmpty)
+        #expect(renewed.state.expiringCertificates.isEmpty)
+    }
+
+    /// Saved by version 1.0: the new parts are missing, the baseline must survive.
+    @Test func decodesAStateFromAnOlderVersion() throws {
+        let json = #"{"storageProblems":["volume/1/degraded"],"knownPackageUpdates":["Docker@2"],"runningContainers":["web"],"failedContainers":[],"failedBackups":["1"]}"#
+        let state = try JSONDecoder().decode(HealthState.self, from: Data(json.utf8))
+        #expect(state.knownPackageUpdates == ["Docker@2"])
+        #expect(state.failedBackups == ["1"])
+        #expect(!state.upsOnBattery)
+        #expect(try JSONDecoder().decode(HealthState.self, from: JSONEncoder().encode(state)) == state)
+    }
 }

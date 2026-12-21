@@ -1,0 +1,4 @@
+{"success":true,"data":{"network":[
+ {"containers":["vault"],"driver":"bridge","enable_ipv6":false,"gateway":"172.22.0.1","id":"b741","iprange":"","name":"vault_default","subnet":"172.22.0.0/16"},
+ {"containers":[],"driver":"host","enable_ipv6":false,"gateway":"","id":"2fc7","iprange":"","name":"host","subnet":""}
+]}}
