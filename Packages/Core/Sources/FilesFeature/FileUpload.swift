@@ -48,7 +48,7 @@ final class FileUpload {
         await prepare(files, center: center) { try await FileScratch.copy($0) }
     }
 
-    private func prepare<Source>(_ sources: [Source], center: OperationCenter, copy: (Source) async throws -> URL) async {
+    private func prepare<Source: Sendable>(_ sources: [Source], center: OperationCenter, copy: @MainActor (Source) async throws -> URL) async {
         guard !sources.isEmpty else { return }
         isPreparing = true
         defer { isPreparing = false }
