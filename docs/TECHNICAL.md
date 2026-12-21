@@ -157,8 +157,10 @@ Marked `UNVERIFIED` / `TODO(verify)` in `DSMEndpoints.swift`, `DSMWriteEndpoints
 - Logs: which `SYNO.Core.SyslogClient.Log` parameters DSM 7.2 accepts (`logtype` values, plain vs. JSON).
 - Hyper Backup log: `SYNO.SDS.Backup.Client.Common.Log` list (`offset`, `limit`, `filter_keyword`,
   `filter_date_from/to`; `log_list` with `event`, `level`, `time`, `user`).
-- File Station follows the official API guide (List v2, CopyMove v3, CreateFolder v2) but is not yet
-  tested against a real NAS either.
+- File Station follows the official API guide (List v2, CopyMove v3, CreateFolder v2, Rename, Search, Download and
+  Upload v2) but is not yet tested against a real NAS either.
+- UPS, certificates, Auto Block, Task Scheduler, storage pool progress, container details, images and networks:
+  see "Administration (DSM)" below.
 
 The JSON fixtures in `Tests/SynologyBackendTests/Fixtures` are synthetic and should be replaced with
 anonymized real responses.
@@ -197,6 +199,18 @@ of a freshly installed build. The background run keeps a 15 s budget per NAS so 
 
 File Station: delete files and folders (recursive, `SYNO.FileStation.Delete` start/status, Face ID, confirmation).
 File names are shown in full.
+
+File Station transfers:
+- A tap loads the file and shows it in Quick Look (question first above 100 MB); "Share…" opens the share sheet,
+  a folder arrives as ZIP. Temporary copies live in `tmp/FileStation`, which is emptied once per launch.
+- Uploads come from the photo picker (original format, no access to the photo library) or the Files app. The
+  multipart body is written to disk first and streamed from there, so a file needs its size in free space.
+  They run in the operation queue and can be cancelled. When a name is taken, the app asks: keep both, or replace
+  (Face ID). Without permission to replace, `overwrite` is left out so that DSM rejects an existing file;
+  `overwrite=false` would skip it and report success.
+- Transfers use a second `URLSession` with the same pinning delegate and no 5-minute limit. It is not a background
+  session: long transfers need the app to stay open.
+- The search runs on the NAS (`SYNO.FileStation.Search`), returns at most 500 matches and stops after 60 s.
 
 ### Proxmox VE
 
@@ -255,7 +269,8 @@ Detected through `SYNO.Core.SecurityScan.Status`; the server page gets a "Securi
 - Findings: the failed checks from `rule_get` (`items=ALL`), most severe first. DSM names rules with UI string
   keys, so the app shows them in a readable form unless DSM sends real text. Without a usable rule list the
   page shows the counts per category and points to DSM.
-- "Scan Now": `SYNO.Core.SecurityScan.Operation` `start` (POST, never retried); when DSM says the method does
+- "Scan Now" (removed from the app, it does not work on DSM 7.4; the backend call is still there):
+  `SYNO.Core.SecurityScan.Operation` `start` (POST, never retried); when DSM says the method does
   not exist, `specific_start` with `items=ALL`. The scan runs on the NAS; the page polls every 3 s while it
   runs (and for 20 s after the start, until DSM reports it) and shows the progress per category.
   A 105 hides the button for that NAS. The app does not change any Security Advisor settings.
@@ -263,6 +278,25 @@ Detected through `SYNO.Core.SecurityScan.Status`; the server page gets a "Securi
   `fail.<level>`, `failSeverity`, `progress`, `runningItem`, `waitNum`) follows the py-synologydsm-api test data
   (DSM 6, used by Home Assistant). `rule_get` and the start call come from the synology-api library without an
   example answer. All three are UNVERIFIED against DSM 7.2.
+
+### Administration (DSM)
+
+All undocumented; parameters and answers come from open-source clients and their recorded DSM 7 responses.
+
+- UPS: `SYNO.Core.ExternalDevice.UPS` `get`. Shown on the dashboard, read every 30 s. Only
+  `usb_ups_status_online` is known from a recording; anything with "onbatt" or "lowbatt" counts as a power failure.
+- Storage pools: `storagePools` of `load_info` with `progress.step`. The step names are not documented, so the
+  app looks for words such as "repair", "expand" or "scrub" and shows "Working" for others.
+- Certificates: `SYNO.Core.Certificate.CRT` `list`, read-only.
+- Auto Block: `SYNO.Core.Security.AutoBlock.Rules` `list` / `delete` with `type="deny"`. A device whose own address
+  is blocked cannot reach DSM, so it can only unblock itself from another address (for example through a VPN).
+- Task Scheduler: `SYNO.Core.TaskScheduler` `list` (v3), `run` (exactly v2; v1 reports success without running),
+  `get_history_status_list`. DSM confirms only the start of a task.
+- Container Manager: `SYNO.Docker.Container` `get`, `SYNO.Docker.Image` `list` / `pull_start` / `pull_status` /
+  `delete`, `SYNO.Docker.Network` `list`. Environment values are hidden until tapped and never logged or cached.
+  Only images that no container uses can be deleted. A new image is used after the project is rebuilt.
+- Notifications: pool activity belongs to "Storage Problems". UPS and certificates (in use, less than 14 days left)
+  are app-wide switches in `UserDefaults`, so no CloudKit field is needed.
 
 ### Synology Virtual Machine Manager
 

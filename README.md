@@ -32,8 +32,8 @@ written down instead of hidden.
 - 🖥️ **One overview** – CPU, RAM and storage of every server, warnings at a glance
 - ⬇️ **All updates in one list** – packages, DSM and Proxmox host updates; multi-select and install in one go
   (sequential per server, parallel across servers)
-- 🔔 **Notifications** – opt-in background refresh reports storage problems, new updates, crashed containers and
-  failed backups; plus DSM's own notification inbox for all servers
+- 🔔 **Notifications** – opt-in background refresh reports storage problems, RAID repairs, new updates, crashed
+  containers, failed backups, power failures (UPS) and expiring certificates; plus DSM's own notification inbox for all servers
 - 🧩 **Widgets** – server status and open updates on the Home Screen
 - ⏰ **Wake-on-LAN** – wake a sleeping server and reconnect automatically
 - ☁️ **iCloud sync** – servers sync through your own private iCloud, end-to-end encrypted; passwords never leave
@@ -41,13 +41,14 @@ written down instead of hidden.
 
 **Synology DSM 7.2+**
 
-- Live dashboard: load, network, temperature, volumes and drives
+- Live dashboard: load, network, temperature, storage pools with repair progress, volumes, drives and UPS
 - Package Center: update, start, stop · DSM updates with restart handling
-- Container Manager: containers and Compose projects, logs
-- File Station: browse, copy, move, create folders, delete
+- Container Manager: containers and Compose projects, logs, configuration, images (download, update, clean up), networks
+- File Station: open and share files, upload from Photos and Files, search subfolders, rename, copy, move, delete
 - Hyper Backup: tasks, destination status, *Back Up Now* · Snapshot Replication
-- Security Advisor: result of the last scan per category, failed checks, *Scan Now* with live progress
-- Virtual Machine Manager, Control Panel (users, SSH, update policy, restart/shutdown), logs by source
+- Security Advisor: result of the last scan per category, failed checks
+- Virtual Machine Manager, Control Panel (users, SSH, update policy, blocked addresses, certificates,
+  Task Scheduler, restart/shutdown), logs by source
 
 **Proxmox VE**
 

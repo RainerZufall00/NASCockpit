@@ -1,6 +1,6 @@
 # Privacy Policy / Datenschutzerklärung – NAS Cockpit
 
-*Last updated / Stand: 13 November 2026*
+*Last updated / Stand: 21 December 2026*
 
 [English](#english) · [Deutsch](#deutsch)
 
@@ -39,6 +39,8 @@ The developer has no access to your iCloud data.
 - Passwords, API tokens and two-factor device tokens, in the iOS keychain, available only on this device.
 - Server profiles, the pinned certificate of each server and your settings.
 - The latest status of your servers (for example storage and open updates), shared with the app's widgets.
+- Temporary copies of files you open, share or upload. They are removed at the latest when you next use files in the
+  app after a restart.
 
 Deleting the app removes this data. Deleting a server in the app removes its credentials.
 
@@ -52,6 +54,8 @@ service of the developer is involved.
 - **Face ID** – to unlock saved credentials and to confirm critical actions. Face ID data is handled by iOS; the
   app never sees it.
 - **Notifications** – only if you turn them on.
+- **Add to Photos** – only when you save a picture or video from your NAS to your photos. To upload, you pick photos in
+  the iOS picker; the app sees only the ones you choose.
 
 ### Children
 The app is not directed at children and collects no data from anyone.
@@ -95,6 +99,8 @@ deine iCloud-Daten.
 - Passwörter, API-Tokens und Zwei-Faktor-Gerätetokens, im Schlüsselbund von iOS, nur auf diesem Gerät verfügbar.
 - Serverprofile, das gepinnte Zertifikat jedes Servers und deine Einstellungen.
 - Der letzte Stand deiner Server (z. B. Speicher und offene Updates), den auch die Widgets der App anzeigen.
+- Temporäre Kopien von Dateien, die du öffnest, teilst oder hochlädst. Sie werden spätestens gelöscht, wenn du nach
+  einem Neustart der App wieder Dateien verwendest.
 
 Beim Löschen der App werden diese Daten entfernt. Beim Löschen eines Servers in der App werden seine Zugangsdaten
 entfernt.
@@ -109,6 +115,8 @@ Push-Dienst des Entwicklers ist nicht beteiligt.
 - **Face ID** – zum Entsperren gespeicherter Zugangsdaten und zum Bestätigen kritischer Aktionen. Die
   Face-ID-Daten verarbeitet iOS; die App sieht sie nie.
 - **Mitteilungen** – nur wenn du sie einschaltest.
+- **Zu Fotos hinzufügen** – nur wenn du ein Bild oder Video von deinem NAS in deinen Fotos sicherst. Zum Hochladen
+  wählst du Fotos in der iOS-Auswahl; die App sieht nur die ausgewählten.
 
 ### Kinder
 Die App richtet sich nicht an Kinder und erhebt von niemandem Daten.

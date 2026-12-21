@@ -1,6 +1,6 @@
 # Roadmap
 
-Was für eine vollständige Companion-App für Synology DSM und Proxmox VE noch fehlt. Stand: 11. November 2026.
+Was für eine vollständige Companion-App für Synology DSM und Proxmox VE noch fehlt. Stand: 21. Dezember 2026.
 Erledigt: Proxmox-Snapshots und Proxmox-Updates über die Shell (nicht mehr in dieser Liste).
 Noch an echter Hardware zu prüfen: Snapshots auf Speicher ohne Snapshot-Unterstützung und mit eingeschränkten Rechten.
 
@@ -19,7 +19,12 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 - [ ] Sicherheitsberater: Status (`SYNO.Core.SecurityScan.Status` `system_get`) gegen DSM 7.2, auch während
   eines laufenden Scans (`sysProgress`, `startTime`, `runningItem`).
 - [ ] Sicherheitsberater: Liste der Prüfungen (`rule_get` mit `items=ALL`): Form der Antwort und lesbare Titel.
-- [ ] Sicherheitsberater: Scan starten (`SYNO.Core.SecurityScan.Operation` `start`, sonst `specific_start`).
+- [x] Sicherheitsberater: Scan starten. Geht auf DSM 7.4 nicht, der Knopf ist deshalb wieder entfernt.
+- [ ] File Station: Hoch- und Herunterladen mit großen Dateien, auch über VPN.
+- [ ] USV (`SYNO.Core.ExternalDevice.UPS`): Statuswort bei Stromausfall. Bekannt ist nur `usb_ups_status_online`.
+- [ ] Speicherpool: Wörter in `progress.step` während Reparatur, Erweiterung und Datenbereinigung.
+- [ ] Zertifikate, Auto Block und Aufgabenplaner: Listen, Entsperren und "Run Now".
+- [ ] Container Manager: Details, Images laden und löschen, Netzwerke.
 
 ## Hoher Nutzen
 
@@ -36,18 +41,18 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 
 ## Synology
 
-- [ ] **File Station**
-  - [ ] Dateien hochladen (aus Dateien-App und Fotos).
-  - [ ] Dateien herunterladen und teilen.
-  - [ ] Vorschau für Bilder, PDF und Text.
-  - [ ] Freigabelinks erstellen (`SYNO.Core.Sharing`), mit Ablaufdatum und Passwort.
+- [x] **File Station**: hochladen (Dateien-App und Fotos), herunterladen, teilen, Vorschau, umbenennen, Suche in
+  Unterordnern.
+  - [ ] Übertragung fortsetzen, wenn die App in den Hintergrund geht (Background-`URLSession`).
 - [ ] **Speicher-Manager**
   - [ ] SMART-Schnelltest und erweiterten Test starten, Ergebnis anzeigen.
   - [ ] Datenbereinigung (Scrubbing) starten und Fortschritt zeigen.
-  - [ ] Stand einer RAID-Reparatur oder -Erweiterung anzeigen.
-- [ ] **Auto Block**: gesperrte IP-Adressen anzeigen und entsperren. Die App meldet den Fall schon,
-  das Entsperren geht bisher nur in DSM.
-- [ ] **USV**: Zustand, Akkustand und Restlaufzeit der unterbrechungsfreien Stromversorgung.
+  - [x] Stand einer RAID-Reparatur oder -Erweiterung anzeigen, mit Mitteilung.
+- [x] **Auto Block**: gesperrte IP-Adressen anzeigen und entsperren.
+- [x] **USV**: Zustand, Akkustand und Restlaufzeit, mit Mitteilung.
+- [x] **Zertifikate**: Ablaufdatum und Verwendung, mit Mitteilung 14 Tage vorher.
+- [x] **Aufgabenplaner**: Aufgaben und letzte Ergebnisse anzeigen, Aufgabe sofort ausführen.
+- [x] **Container Manager**: Konfiguration eines Containers, Images laden, aktualisieren und löschen, Netzwerke.
 
 ## Proxmox VE
 
@@ -80,5 +85,6 @@ Das gehört an den Rechner und würde die App nur größer und angreifbarer mach
 - VM- und Container-Konfiguration ändern (CPU, RAM, Laufwerke, Netzwerk).
 - Cluster-Migration, HA-Regeln und Ceph.
 - Benutzer-, Gruppen- und Rechteverwaltung.
+- Freigabelinks der File Station. Die App ist ein Werkzeug für Admins, nicht für Nutzer.
 - Eine Konsole in der App. Shells öffnen sich in der Terminal-App der Wahl.
 - Deutsche Übersetzung der Oberfläche: vorerst nicht.

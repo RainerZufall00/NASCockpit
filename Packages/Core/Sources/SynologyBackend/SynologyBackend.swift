@@ -640,7 +640,8 @@ public actor SynologyBackend: ServerBackend {
     public func upload(_ file: URL, named name: String, to folder: String, replacing: Bool, progress: @escaping ProgressHandler) async throws {
         try await write(.uploadFiles) {
             let boundary = "nascockpit-\(UUID().uuidString)"
-            let body = URL.temporaryDirectory.appending(path: "\(boundary).multipart")
+            // Next to the file, so whoever cleans up that folder catches this copy too.
+            let body = file.deletingLastPathComponent().appending(path: "\(boundary).multipart")
             defer { try? FileManager.default.removeItem(at: body) }
             try await Self.prepareUpload(DSMEndpoints.FileStation.uploadFields(folder: folder, replacing: replacing), file: file, name: name, boundary: boundary, body: body)
             try await self.explainingFileErrors {
