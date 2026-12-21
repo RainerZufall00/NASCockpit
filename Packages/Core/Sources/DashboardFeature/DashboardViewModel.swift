@@ -18,6 +18,7 @@ public final class DashboardViewModel {
     public private(set) var snapshot: SystemSnapshot?
     public private(set) var history: [Sample] = []
     public private(set) var error: BackendError?
+    public private(set) var ups: UPSInfo?
 
     /// Base polling interval while the dashboard is visible (doubled in Low Power Mode).
     public var baseInterval: Duration = .seconds(4)
@@ -25,6 +26,9 @@ public final class DashboardViewModel {
     private let historyWindow: TimeInterval = 300
 
     @ObservationIgnored private let backend: any ServerBackend
+    /// The UPS changes rarely, so it is not read with every poll.
+    @ObservationIgnored private var nextUPSRead: Date = .distantPast
+    private let upsInterval: TimeInterval = 30
 
     public init(backend: any ServerBackend, serverName: String) {
         self.backend = backend
@@ -39,6 +43,13 @@ public final class DashboardViewModel {
             let mapped = BackendError(error)
             if mapped != .cancelled { self.error = mapped }
         }
+        await refreshUPS()
+    }
+
+    private func refreshUPS() async {
+        guard Date.now >= nextUPSRead, await backend.capabilities().contains(.ups) else { return }
+        nextUPSRead = .now.addingTimeInterval(upsInterval)
+        if let answer = try? await backend.upsStatus() { ups = answer }
     }
 
     /// Polls until the task is cancelled (view disappears or app goes to the background).

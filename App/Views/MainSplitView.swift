@@ -93,13 +93,13 @@ enum ServerSection: String, CaseIterable, Identifiable, Hashable {
         case .dashboard: "Live load, storage and drives"
         case .virtualMachines: kind == .proxmox ? "VMs and containers: start, stop, reboot" : "Virtual Machine Manager: start, stop, reboot"
         case .packages: "Update, start and stop"
-        case .containers: "Containers and Compose projects"
-        case .files: "Browse, copy, move and delete"
+        case .containers: "Containers, projects and images"
+        case .files: "Browse, open, upload and organise"
         case .backup: kind == .proxmox ? "Backup jobs, last runs, back up now" : "Backup tasks, back up now"
         case .snapshots: "Snapshots and replication"
         case .security: "Results of the last scan"
         case .logs: kind == .proxmox ? "Journal and sign-ins" : "System and connection logs"
-        case .controlPanel: kind == .proxmox ? "Restart and shut down" : "Updates, accounts, SSH, power"
+        case .controlPanel: kind == .proxmox ? "Restart and shut down" : "Updates, accounts, security, tasks, power"
         }
     }
 

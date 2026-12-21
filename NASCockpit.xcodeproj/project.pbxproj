@@ -303,6 +303,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "NAS Cockpit uses Face ID to unlock saved NAS credentials and to confirm critical actions.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "NAS Cockpit connects to the NAS devices in your local network.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "NAS Cockpit saves a picture or video from your NAS to your photos when you choose to.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -343,6 +344,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "NAS Cockpit uses Face ID to unlock saved NAS credentials and to confirm critical actions.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "NAS Cockpit connects to the NAS devices in your local network.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "NAS Cockpit saves a picture or video from your NAS to your photos when you choose to.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

@@ -75,6 +75,8 @@ final class ControlPanelModel {
     private(set) var updateSettings: UpdateSettings?
     private(set) var terminal: TerminalSettings?
     private(set) var users: [NASUser] = []
+    private(set) var blockedCount: Int?
+    private(set) var certificates: [CertificateItem] = []
     private(set) var isLoading = false
     private(set) var savingChange: ControlPanelChange?
     var errorMessage: String?
@@ -98,6 +100,8 @@ final class ControlPanelModel {
         if capabilities.contains(.updateSettings) { updateSettings = try? await backend.updateSettings() }
         if capabilities.contains(.terminal) { terminal = try? await backend.terminalSettings() }
         if capabilities.contains(.users) { users = (try? await backend.users()) ?? users }
+        if capabilities.contains(.autoBlock) { blockedCount = (try? await backend.blockedAddresses())?.count ?? blockedCount }
+        if capabilities.contains(.certificates) { certificates = (try? await backend.certificates()) ?? certificates }
     }
 
     /// Quick settings writes. Never retried; errors are shown, the value is reloaded.
@@ -156,6 +160,33 @@ public struct ControlPanelView: View {
                     Text("Accounts")
                 } footer: {
                     Text("Disable an account if a device was lost or a password may be known to others.")
+                }
+            }
+            if !has.isDisjoint(with: [.autoBlock, .certificates]) {
+                Section("Security") {
+                    if has.contains(.autoBlock) {
+                        NavigationLink {
+                            BlockedAddressesView(backend: model.backend, serverName: model.serverName)
+                        } label: {
+                            BadgeLabel("Blocked Addresses", systemImage: "hand.raised.fill", color: .red, subtitle: blockedSummary)
+                        }
+                    }
+                    if has.contains(.certificates) {
+                        NavigationLink {
+                            CertificatesView(backend: model.backend)
+                        } label: {
+                            BadgeLabel("Certificates", systemImage: "checkmark.seal.fill", color: .green, subtitle: certificateSummary)
+                        }
+                    }
+                }
+            }
+            if has.contains(.taskScheduler) {
+                Section("Tasks") {
+                    NavigationLink {
+                        ScheduledTasksView(backend: model.backend, serverName: model.serverName)
+                    } label: {
+                        BadgeLabel("Task Scheduler", systemImage: "calendar.badge.clock", color: .orange, subtitle: Text("Results and Run Now"))
+                    }
                 }
             }
             if has.contains(.terminal), let terminal = model.terminal {
@@ -248,6 +279,18 @@ public struct ControlPanelView: View {
             : Text("\(model.users.count - model.disabledUserCount) active, \(model.disabledUserCount) disabled")
     }
 
+    private var blockedSummary: Text? {
+        model.blockedCount.map { $0 == 0 ? Text("None") : Text("\($0) blocked") }
+    }
+
+    /// The certificate in use that expires first.
+    private var certificateSummary: Text? {
+        guard let next = model.certificates.filter(\.isInUse).compactMap(\.validUntil).min() else { return nil }
+        return next <= .now
+            ? Text("One has expired").foregroundStyle(.red)
+            : Text("Valid until \(next, format: .dateTime.day().month().year())")
+    }
+
     private func run(_ change: ControlPanelChange) {
         switch change {
         case .power(let action):
@@ -323,7 +366,7 @@ extension View {
 
 #Preview {
     NavigationStack {
-        ControlPanelView(backend: MockBackend.preview(), serverName: "Home NAS", capabilities: [.updateSettings, .users, .terminal, .power, .connections])
+        ControlPanelView(backend: MockBackend.preview(), serverName: "Home NAS", capabilities: [.updateSettings, .users, .terminal, .power, .connections, .autoBlock, .certificates, .taskScheduler])
     }
     .environment(OperationCenter())
 }

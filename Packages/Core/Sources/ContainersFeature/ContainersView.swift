@@ -140,6 +140,20 @@ public struct ContainersView: View {
 
     public var body: some View {
         List {
+            if model.searchText.isEmpty, !model.containers.isEmpty || !model.projects.isEmpty {
+                Section {
+                    NavigationLink {
+                        ImagesView(backend: model.backend, serverName: model.serverName)
+                    } label: {
+                        BadgeLabel("Images", systemImage: "opticaldisc.fill", color: .indigo, subtitle: Text("Update, download, free up space"))
+                    }
+                    NavigationLink {
+                        NetworksView(backend: model.backend)
+                    } label: {
+                        BadgeLabel("Networks", systemImage: "network", color: .teal, subtitle: Text("Subnets and connected containers"))
+                    }
+                }
+            }
             if !model.filteredProjects.isEmpty {
                 Section("Projects") {
                     ForEach(model.filteredProjects) { projectRow($0) }
@@ -197,7 +211,7 @@ public struct ContainersView: View {
         let operation = kinds.compactMap { center.visible($0, on: model.serverID) }.max { $0.createdAt < $1.createdAt }
         let allowed = !model.denied.contains(.containerControl)
         let row = NavigationLink {
-            ContainerLogsView(backend: model.backend, container: item)
+            ContainerDetailView(backend: model.backend, container: item)
         } label: {
             ContainerRow(item: item, operation: operation)
         }

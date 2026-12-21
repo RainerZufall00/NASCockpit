@@ -117,6 +117,19 @@ public struct DashboardView: View {
                 }
             }
 
+            if let ups = model.ups {
+                CardSection("UPS") { UPSRow(ups: ups) }
+            }
+
+            if let pools = snapshot.pools, !pools.isEmpty {
+                CardSection("Storage Pools") {
+                    ForEach(pools) { pool in
+                        PoolRow(pool: pool)
+                        if pool.id != pools.last?.id { Divider() }
+                    }
+                }
+            }
+
             if !snapshot.volumes.isEmpty {
                 CardSection("Volumes") {
                     ForEach(snapshot.volumes) { volume in
@@ -180,6 +193,95 @@ public struct DashboardView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+private struct UPSRow: View {
+    let ups: UPSInfo
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: ups.power.isOnBattery ? "bolt.slash.fill" : "bolt.fill")
+                .foregroundStyle(color)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: ups.name).font(.subheadline.weight(.medium))
+                if let runtime = ups.runtime, runtime > 0 {
+                    Text("Lasts \(Format.duration(runtime)) on battery")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 3) {
+                StatusChip(status, color: color)
+                if let charge = ups.charge {
+                    Text("\(Format.percent(charge)) charged").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var status: LocalizedStringKey {
+        switch ups.power {
+        case .online: "Mains power"
+        case .onBattery: "On battery"
+        case .lowBattery: "Battery low"
+        case .unknown: "Unknown"
+        }
+    }
+
+    private var color: Color {
+        switch ups.power {
+        case .online: .green
+        case .onBattery: .orange
+        case .lowBattery: .red
+        case .unknown: .gray
+        }
+    }
+}
+
+private struct PoolRow: View {
+    let pool: StoragePoolInfo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(verbatim: pool.name).font(.subheadline.weight(.medium))
+                if let type = pool.raidType {
+                    Text(verbatim: type).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                HealthBadge(pool.status)
+            }
+            if let activity = pool.activity {
+                if let progress = pool.progress {
+                    ProgressView(value: progress).tint(.blue)
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+                HStack(spacing: 4) {
+                    Text(title(activity))
+                    if let progress = pool.progress { Text(Format.percent(progress)) }
+                    if let remaining = pool.remainingTime {
+                        Text("· \(Format.duration(remaining)) left")
+                    }
+                }
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func title(_ activity: StoragePoolInfo.Activity) -> LocalizedStringKey {
+        switch activity {
+        case .repairing: "Repairing"
+        case .expanding: "Expanding"
+        case .migrating: "Changing RAID type"
+        case .checking: "Data scrubbing"
+        case .other: "Working"
         }
     }
 }

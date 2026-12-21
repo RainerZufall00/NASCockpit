@@ -100,6 +100,7 @@ public struct ActivityView: View {
 
 struct ActivityRow: View {
     let operation: OperationCenter.Operation
+    @Environment(OperationCenter.self) private var center
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -117,5 +118,11 @@ struct ActivityRow: View {
             OperationStatusView(operation)
         }
         .accessibilityElement(children: .combine)
+        .swipeActions(edge: .trailing) {
+            if operation.kind.isCancellable, !operation.status.isFinished {
+                Button("Cancel", systemImage: "xmark") { center.cancel(operation.id) }
+                    .tint(.red)
+            }
+        }
     }
 }
