@@ -33,7 +33,7 @@ written down instead of hidden.
 - ⬇️ **All updates in one list** – packages, DSM and Proxmox host updates; multi-select and install in one go
   (sequential per server, parallel across servers)
 - 🔔 **Notifications** – opt-in background refresh reports storage problems, RAID repairs, new updates, crashed
-  containers, failed backups, power failures (UPS) and expiring certificates; plus DSM's own notification inbox for all servers
+  containers, failed backups, power failures (UPS), expiring certificates and Proxmox hosts that need a restart after a kernel update; plus DSM's own notification inbox for all servers
 - 🧩 **Widgets** – server status and open updates on the Home Screen
 - ⏰ **Wake-on-LAN** – wake a sleeping server and reconnect automatically
 - ☁️ **iCloud sync** – servers sync through your own private iCloud, end-to-end encrypted; passwords never leave
@@ -54,7 +54,7 @@ written down instead of hidden.
 
 - Sign in with password + TOTP, API token or OpenID Connect (passkeys work)
 - VMs and containers across the cluster: start, shut down, stop, reboot, snapshots
-- vzdump backup jobs with *Back Up Now*, host updates, journal and sign-in logs
+- vzdump backup jobs with *Back Up Now*, host updates, *Restart needed* after a kernel update, journal and sign-in logs
 - *Open Shell* hands host or guest over to your terminal app (WebSSH, Termius, Blink, Prompt …)
 
 ## 🔒 Security

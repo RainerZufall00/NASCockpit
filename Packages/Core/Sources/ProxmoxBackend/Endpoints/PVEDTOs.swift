@@ -252,6 +252,17 @@ struct AptUpdateDTO: Decodable, Sendable {
     }
 }
 
+struct AptVersionDTO: Decodable, Sendable {
+    let package: String?
+    let currentState: String?
+    /// Only on "proxmox-ve": the release of the kernel that is running.
+    let runningKernel: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case package = "Package", currentState = "CurrentState", runningKernel = "RunningKernel"
+    }
+}
+
 struct SyslogLineDTO: Decodable, Sendable {
     let n: Int?
     let t: String?

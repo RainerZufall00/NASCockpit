@@ -202,4 +202,31 @@ struct HealthEventTests {
         #expect(!state.upsOnBattery)
         #expect(try JSONDecoder().decode(HealthState.self, from: JSONEncoder().encode(state)) == state)
     }
+
+    @Test func reportsAWaitingRestartOncePerKernel() {
+        func evaluate(_ state: HealthState?, _ installed: String?) -> (events: [HealthEvent], state: HealthState) {
+            HealthEventDetector.evaluate(previous: state, snapshot: nil, updates: nil, containers: nil,
+                                         pendingRestart: installed.map { PendingRestart(running: "6.8.12-5-pve", installed: $0) })
+        }
+        let first = evaluate(HealthState(), "6.8.12-8-pve")
+        #expect(first.events == [.restartPending(PendingRestart(running: "6.8.12-5-pve", installed: "6.8.12-8-pve"))])
+        #expect(evaluate(first.state, "6.8.12-8-pve").events.isEmpty)
+        // A run that could not read it, then the same kernel again.
+        #expect(evaluate(evaluate(first.state, nil).state, "6.8.12-8-pve").events.isEmpty)
+        #expect(evaluate(first.state, "6.8.12-9-pve").events.count == 1)
+    }
+
+    @Test func ignoresAKernelUntilTheNextOne() throws {
+        let suite = "ignored-kernel-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let restart = PendingRestart(running: "6.8.12-5-pve", installed: "6.8.12-8-pve")
+        #expect(!IgnoredKernel.contains(restart, on: server, defaults: defaults))
+        IgnoredKernel.ignore(restart, on: server, defaults: defaults)
+        #expect(IgnoredKernel.contains(restart, on: server, defaults: defaults))
+        #expect(!IgnoredKernel.contains(restart, on: UUID(), defaults: defaults))
+        #expect(!IgnoredKernel.contains(PendingRestart(running: "6.8.12-5-pve", installed: "6.8.12-9-pve"), on: server, defaults: defaults))
+        IgnoredKernel.clear(server, defaults: defaults)
+        #expect(!IgnoredKernel.contains(restart, on: server, defaults: defaults))
+    }
 }

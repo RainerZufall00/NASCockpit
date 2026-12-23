@@ -1,0 +1,10 @@
+{"data":[
+ {"Package":"proxmox-ve","Version":"8.3.0","OldVersion":"8.3.0","CurrentState":"Installed","RunningKernel":"6.8.12-5-pve","Origin":"Proxmox","Title":"Proxmox Virtual Environment"},
+ {"Package":"pve-manager","Version":"8.3.3","OldVersion":"8.3.2","CurrentState":"Installed","ManagerVersion":"8.3.2/3e76eec21c4a14a7"},
+ {"Package":"proxmox-kernel-6.8","Version":"6.8.12-10","OldVersion":"6.8.12-10","CurrentState":"Installed"},
+ {"Package":"proxmox-kernel-6.8.12-10-pve-signed","Version":"6.8.12-10","OldVersion":"6.8.12-10","CurrentState":"Installed"},
+ {"Package":"proxmox-kernel-6.8.12-5-pve-signed","Version":"6.8.12-5","OldVersion":"6.8.12-5","CurrentState":"Installed"},
+ {"Package":"proxmox-kernel-6.5.13-6-pve-signed","Version":"6.5.13-6","OldVersion":"6.5.13-6","CurrentState":"Installed"},
+ {"Package":"proxmox-kernel-helper","Version":"8.1.0","OldVersion":"8.1.0","CurrentState":"Installed"},
+ {"Package":"intel-microcode","Version":"3.20241112","CurrentState":"ConfigFiles"}
+]}

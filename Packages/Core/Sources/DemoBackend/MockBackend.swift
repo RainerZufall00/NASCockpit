@@ -26,6 +26,7 @@ public actor MockBackend: ServerBackend {
     private var updatePolicy: UpdatePolicy = .importantOnly
     private var userList: [NASUser] = DemoData.users
     private var sshEnabled = false
+    private var restartDone = false
     private var blocked: [BlockedAddress] = DemoData.blockedAddresses()
     private var taskRuns: [Int: [ScheduledTaskRun]] = [:]
     private var imageList: [ContainerImage] = DemoData.images()
@@ -460,12 +461,20 @@ public actor MockBackend: ServerBackend {
         case .restart:
             continuation.yield(.state(.rebooting))
             try await simulate(seconds: 8)
+            restartDone = true
             isConnected = true
             continuation.yield(.state(.connected))
         case .shutDown:
             continuation.yield(.state(.disconnected))
         }
         progress(1)
+    }
+
+    /// The demo Proxmox host has installed a kernel it does not run yet.
+    public func pendingRestart() async throws -> PendingRestart? {
+        try requireConnection()
+        guard spec.profile.backend == .proxmox, !restartDone else { return nil }
+        return PendingRestart(running: "6.8.12-4-pve", installed: "6.8.12-5-pve")
     }
 
     public func signedInUser() -> String {

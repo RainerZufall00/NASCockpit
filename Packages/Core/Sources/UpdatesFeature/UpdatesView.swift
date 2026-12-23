@@ -35,6 +35,7 @@ public final class UpdatesViewModel {
         /// `nil` while loading.
         public var result: Result<[UpdateItem], BackendError>?
         public var denied: Set<WriteAction> = []
+        public var pendingRestart: PendingRestart?
 
         public var items: [UpdateItem] { (try? result?.get()) ?? [] }
     }
@@ -94,42 +95,55 @@ public final class UpdatesViewModel {
 
     private func performLoad() async {
         for index in groups.indices { groups[index].result = nil }
-        await withTaskGroup(of: (ServerID, Result<[UpdateItem], BackendError>, Set<WriteAction>).self) { group in
+        await withTaskGroup(of: Fetched.self) { group in
             for source in sources {
                 let backend = source.backend
                 let id = source.id
                 group.addTask { await Self.fetch(id, backend) }
             }
-            for await (id, result, denied) in group {
-                apply(id, result, denied)
-            }
+            for await fetched in group { apply(fetched) }
         }
     }
 
     /// Reloads one NAS without clearing its list first (after an update finished).
     public func reload(_ serverID: ServerID) async {
         guard let source = source(for: serverID) else { return }
-        let (id, result, denied) = await Self.fetch(serverID, source.backend)
-        apply(id, result, denied)
+        apply(await Self.fetch(serverID, source.backend))
     }
 
-    private func apply(_ id: ServerID, _ result: Result<[UpdateItem], BackendError>, _ denied: Set<WriteAction>) {
-        guard let index = groups.firstIndex(where: { $0.id == id }) else { return }
+    /// The user ignored the kernel: hide the hint without loading everything again.
+    public func hideRestart(_ serverID: ServerID) {
+        guard let index = groups.firstIndex(where: { $0.id == serverID }) else { return }
+        groups[index].pendingRestart = nil
+    }
+
+    private struct Fetched: Sendable {
+        let id: ServerID
+        let result: Result<[UpdateItem], BackendError>
+        let denied: Set<WriteAction>
+        let pendingRestart: PendingRestart?
+    }
+
+    private func apply(_ fetched: Fetched) {
+        guard let index = groups.firstIndex(where: { $0.id == fetched.id }) else { return }
         // A load that SwiftUI cancelled (the view was replaced while navigating) is not an error to show;
         // the load of the view that is on screen fills the list.
-        if case .failure(.cancelled) = result { return }
-        groups[index].result = result
-        groups[index].denied = denied
+        if case .failure(.cancelled) = fetched.result { return }
+        groups[index].result = fetched.result
+        groups[index].denied = fetched.denied
+        groups[index].pendingRestart = fetched.pendingRestart
     }
 
-    nonisolated private static func fetch(_ id: ServerID, _ backend: any ServerBackend) async -> (ServerID, Result<[UpdateItem], BackendError>, Set<WriteAction>) {
+    nonisolated private static func fetch(_ id: ServerID, _ backend: any ServerBackend) async -> Fetched {
+        // Only a hint: servers without this check, or a failed one, show none.
+        async let restart = try? backend.restartHint()
         let result: Result<[UpdateItem], BackendError>
         do {
             result = .success(try await backend.updates())
         } catch {
             result = .failure(BackendError(error))
         }
-        return (id, result, await backend.deniedActions())
+        return Fetched(id: id, result: result, denied: await backend.deniedActions(), pendingRestart: await restart)
     }
 }
 
@@ -167,6 +181,10 @@ public struct UpdatesView: View {
         List(selection: $selection) {
             ForEach(model.groups) { group in
                 Section {
+                    if let restart = group.pendingRestart, let source = model.source(for: group.id), !isEditing {
+                        RestartHint(restart, backend: source.backend, serverName: group.name) { model.hideRestart(group.id) }
+                            .selectionDisabled()
+                    }
                     switch group.result {
                     case .none:
                         HStack {

@@ -7,6 +7,7 @@ import DemoBackend
 public struct DashboardView: View {
     @State private var model: DashboardViewModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(OperationCenter.self) private var center
 
     public init(backend: any ServerBackend, serverName: String) {
         _model = State(initialValue: DashboardViewModel(backend: backend, serverName: serverName))
@@ -33,7 +34,8 @@ public struct DashboardView: View {
             }
         }
         .navigationTitle(model.serverName)
-        .refreshable { await model.refresh() }
+        .refreshable { await model.refresh(readsEverything: true) }
+        .onChange(of: center.completedCount) { Task { await model.refresh(readsEverything: true) } }
         // Only the visible screen polls, and only while the app is active.
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
@@ -45,6 +47,12 @@ public struct DashboardView: View {
     private func content(_ snapshot: SystemSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             header(snapshot)
+
+            if let restart = model.pendingRestart {
+                RestartHint(restart, backend: model.backend, serverName: model.serverName) { model.hideRestart() }
+                    .padding()
+                    .background(.background.secondary, in: .rect(cornerRadius: 16))
+            }
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
                 if let cpu = snapshot.cpuLoad {
@@ -290,4 +298,5 @@ private struct PoolRow: View {
     NavigationStack {
         DashboardView(backend: MockBackend.preview(), serverName: "Home NAS")
     }
+    .environment(OperationCenter())
 }

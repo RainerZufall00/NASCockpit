@@ -72,6 +72,7 @@ enum NotificationPreferences {
     static let quietHoursEndKey = "notifications.quietHours.end"
     static let upsKey = "notifications.ups"
     static let certificatesKey = "notifications.certificates"
+    static let restartKey = "notifications.restart"
 
     static let volumeThresholds = [0.8, 0.85, 0.9, 0.95]
     static let defaultQuietStart = 22 * 60
@@ -82,9 +83,10 @@ enum NotificationPreferences {
         return volumeThresholds.contains(value) ? value : HealthEventDetector.defaultVolumeFullThreshold
     }
 
-    /// Both are on until the user turns them off.
+    /// On until the user turns them off.
     static var notifiesUPS: Bool { UserDefaults.standard.object(forKey: upsKey) as? Bool ?? true }
     static var notifiesCertificates: Bool { UserDefaults.standard.object(forKey: certificatesKey) as? Bool ?? true }
+    static var notifiesRestart: Bool { UserDefaults.standard.object(forKey: restartKey) as? Bool ?? true }
 
     /// During quiet hours notifications still arrive, but without sound and without lighting up the screen.
     static func isQuiet(at date: Date = .now, calendar: Calendar = .current, defaults: UserDefaults = .standard) -> Bool {
@@ -164,6 +166,11 @@ struct BackgroundRefresher: Sendable {
         } else {
             nil
         }
+        let restart: PendingRestart? = if NotificationPreferences.notifiesRestart, clock.now - start < budget {
+            try? await backend.restartHint()
+        } else {
+            nil
+        }
         await backend.disconnect()
 
         await writeStatus(profile) { status in
@@ -179,7 +186,7 @@ struct BackgroundRefresher: Sendable {
         let events = await state.update(id) { entry in
             let result = HealthEventDetector.evaluate(
                 previous: entry.health, snapshot: snapshot, updates: updates, containers: containers,
-                backups: backups, ups: ups, certificates: certificates, volumeFullThreshold: threshold
+                backups: backups, ups: ups, certificates: certificates, pendingRestart: restart, volumeFullThreshold: threshold
             )
             entry.health = result.state
             entry.lastRun = .now
@@ -268,6 +275,9 @@ struct BackgroundRefresher: Sendable {
             content.body = validUntil <= .now
                 ? String(localized: "“\(certificate)” expired on \(date).")
                 : String(localized: "“\(certificate)” expires on \(date).")
+        case .restartPending(let restart):
+            content.title = String(localized: "\(name): Restart needed")
+            content.body = String(localized: "Kernel \(restart.installed) is installed, but \(restart.running) is still running.")
         }
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         try? await UNUserNotificationCenter.current().add(request)

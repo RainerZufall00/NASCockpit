@@ -224,6 +224,46 @@ struct ProxmoxDataTests {
         #expect(test.transport.calls("POST", "nodes/pve/apt/update").count == 1)
     }
 
+    @Test func noticesAKernelThatWaitsForARestart() async throws {
+        let test = try await TestBackend.make()
+        // -10 is newer than -5, although it sorts before it as text.
+        #expect(try await test.backend.pendingRestart() == PendingRestart(running: "6.8.12-5-pve", installed: "6.8.12-10-pve"))
+    }
+
+    @Test func noRestartHintWithoutPermission() async throws {
+        var configuration = FakePVE.Configuration()
+        configuration.errors["GET nodes/pve/apt/versions"] = (403, "Permission check failed (/nodes/pve, Sys.Audit)")
+        let test = try await TestBackend.make(configuration: configuration)
+        await #expect(throws: BackendError.self) { _ = try await test.backend.restartHint() }
+        // The rest keeps working.
+        #expect(try await test.backend.systemSnapshot().uptime != nil)
+    }
+
+    @Test(arguments: [
+        // Running the newest one, also when an older series got a later package.
+        ("6.17.2-1-pve", ["proxmox-kernel-6.17.2-1-pve-signed", "proxmox-kernel-6.8.12-15-pve-signed"], nil),
+        ("6.8.12-15-pve", ["proxmox-kernel-6.17.2-1-pve-signed", "proxmox-kernel-6.8.12-15-pve-signed"], "6.17.2-1-pve"),
+        // Unsigned images and the names used up to Proxmox VE 7.
+        ("5.15.143-1-pve", ["pve-kernel-5.15.158-2-pve", "pve-kernel-5.15", "pve-kernel-helper"], "5.15.158-2-pve"),
+        // The running kernel was removed or is not from Proxmox.
+        ("6.8.12-5-pve", ["proxmox-kernel-6.8.12-4-pve-signed"], nil),
+        ("6.12.1-custom", ["proxmox-kernel-6.17.2-1-pve-signed"], nil),
+        ("6.8.12-5-pve", [], nil),
+    ] as [(String, [String], String?)])
+    func comparesKernels(_ running: String, _ packages: [String], _ expected: String?) {
+        let list = [AptVersionDTO(package: "proxmox-ve", currentState: "Installed", runningKernel: running)]
+            + packages.map { AptVersionDTO(package: $0, currentState: "Installed", runningKernel: nil) }
+        #expect(PVEMapping.pendingRestart(list) == expected.map { PendingRestart(running: running, installed: $0) })
+    }
+
+    @Test func kernelsThatAreNotInstalledDoNotCount() {
+        let list = [
+            AptVersionDTO(package: "proxmox-ve", currentState: "Installed", runningKernel: "6.8.12-5-pve"),
+            AptVersionDTO(package: "proxmox-kernel-6.8.12-8-pve-signed", currentState: "HalfConfigured", runningKernel: nil),
+        ]
+        #expect(PVEMapping.pendingRestart(list) == nil)
+    }
+
     @Test func backupJobsGetTheirLastRunFromTheTaskHistory() async throws {
         let test = try await TestBackend.make()
         let tasks = try await test.backend.backupTasks()

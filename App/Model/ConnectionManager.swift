@@ -438,6 +438,7 @@ final class ConnectionManager {
         await sessionCredentials.remove(id)
         await statusCache?.remove(id)
         await backgroundState?.remove(id)
+        IgnoredKernel.clear(id)
     }
 
     // MARK: Background refresh
@@ -479,11 +480,12 @@ final class ConnectionManager {
         let backups: [BackupTask]? = capabilities.contains(.backup) && profile.notifyBackupFailures ? try? await backend.backupTasks() : nil
         let ups: UPSInfo? = capabilities.contains(.ups) && NotificationPreferences.notifiesUPS ? try? await backend.upsStatus() : nil
         let certificates: [CertificateItem]? = capabilities.contains(.certificates) && NotificationPreferences.notifiesCertificates ? try? await backend.certificates() : nil
+        let restart: PendingRestart? = NotificationPreferences.notifiesRestart ? try? await backend.restartHint() : nil
         let threshold = NotificationPreferences.volumeThreshold
         let events = await backgroundState.update(id) { entry in
             let result = HealthEventDetector.evaluate(
                 previous: entry.health, snapshot: snapshot, updates: updates, containers: containers,
-                backups: backups, ups: ups, certificates: certificates, volumeFullThreshold: threshold
+                backups: backups, ups: ups, certificates: certificates, pendingRestart: restart, volumeFullThreshold: threshold
             )
             entry.health = result.state
             entry.lastRun = .now

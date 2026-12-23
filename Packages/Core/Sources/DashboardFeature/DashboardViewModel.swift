@@ -19,31 +19,54 @@ public final class DashboardViewModel {
     public private(set) var history: [Sample] = []
     public private(set) var error: BackendError?
     public private(set) var ups: UPSInfo?
+    public private(set) var pendingRestart: PendingRestart?
 
     /// Base polling interval while the dashboard is visible (doubled in Low Power Mode).
     public var baseInterval: Duration = .seconds(4)
     /// Keep the last minutes in memory only.
     private let historyWindow: TimeInterval = 300
 
-    @ObservationIgnored private let backend: any ServerBackend
+    @ObservationIgnored let backend: any ServerBackend
     /// The UPS changes rarely, so it is not read with every poll.
     @ObservationIgnored private var nextUPSRead: Date = .distantPast
     private let upsInterval: TimeInterval = 30
+    /// The host reads its whole package list for this, so not often.
+    @ObservationIgnored private var nextRestartRead: Date = .distantPast
+    private let restartInterval: TimeInterval = 300
 
     public init(backend: any ServerBackend, serverName: String) {
         self.backend = backend
         self.serverName = serverName
     }
 
-    public func refresh() async {
+    /// `readsEverything`: also what is otherwise only read now and then (pull to refresh, after an operation).
+    public func refresh(readsEverything: Bool = false) async {
+        if readsEverything { nextRestartRead = .distantPast }
         do {
             let snapshot = try await backend.systemSnapshot()
+            // The host has restarted since the last poll.
+            if let before = self.snapshot?.uptime, let uptime = snapshot.uptime, uptime < before { nextRestartRead = .distantPast }
             apply(snapshot)
+            // Only with a working connection, otherwise the first answer would come minutes later.
+            await refreshRestart()
         } catch {
             let mapped = BackendError(error)
             if mapped != .cancelled { self.error = mapped }
         }
         await refreshUPS()
+    }
+
+    /// The user ignored the kernel.
+    public func hideRestart() { pendingRestart = nil }
+
+    private func refreshRestart() async {
+        guard Date.now >= nextRestartRead else { return }
+        nextRestartRead = .now.addingTimeInterval(restartInterval)
+        do {
+            pendingRestart = try await backend.restartHint()
+        } catch {
+            // Not offered, no permission or a failed read: keep what is known.
+        }
     }
 
     private func refreshUPS() async {

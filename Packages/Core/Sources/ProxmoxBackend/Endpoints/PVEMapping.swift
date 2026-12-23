@@ -169,6 +169,38 @@ enum PVEMapping {
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
+    /// Proxmox has no "restart required" flag. It boots the newest installed kernel, so a restart is due when
+    /// that is not the one that is running. Kernels the app cannot compare (self-built) give no hint.
+    static func pendingRestart(_ packages: [AptVersionDTO]) -> PendingRestart? {
+        guard let running = packages.lazy.compactMap(\.runningKernel).first, let runningVersion = kernelVersion(running) else { return nil }
+        let installed = packages
+            .filter { $0.currentState == "Installed" }
+            .compactMap { kernelRelease(ofPackage: $0.package ?? "") }
+            .compactMap { release in kernelVersion(release).map { (release, $0) } }
+        guard let newest = installed.max(by: { $0.1.lexicographicallyPrecedes($1.1) }),
+              runningVersion.lexicographicallyPrecedes(newest.1) else { return nil }
+        return PendingRestart(running: running, installed: newest.0)
+    }
+
+    /// "proxmox-kernel-6.8.12-8-pve-signed" → "6.8.12-8-pve". `nil` for packages without a kernel image, such as
+    /// the meta package "proxmox-kernel-6.8" or "proxmox-kernel-helper".
+    static func kernelRelease(ofPackage name: String) -> String? {
+        for prefix in ["proxmox-kernel-", "pve-kernel-"] where name.hasPrefix(prefix) {
+            var release = String(name.dropFirst(prefix.count))
+            if release.hasSuffix("-signed") { release.removeLast("-signed".count) }
+            return kernelVersion(release) == nil ? nil : release
+        }
+        return nil
+    }
+
+    /// "6.8.12-8-pve" → [6, 8, 12, 8]. Only releases built by Proxmox have this form.
+    static func kernelVersion(_ release: String) -> [Int]? {
+        guard release.hasSuffix("-pve") else { return nil }
+        let parts = release.dropLast("-pve".count).split(omittingEmptySubsequences: false) { $0 == "." || $0 == "-" }.map { Int($0) }
+        guard parts.count >= 3, !parts.contains(nil) else { return nil }
+        return parts.compactMap { $0 }
+    }
+
     // MARK: Backups
 
     /// One `BackupTask` per vzdump job. The last run is the newest vzdump task that fits the job

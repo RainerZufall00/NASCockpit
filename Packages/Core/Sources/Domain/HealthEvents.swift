@@ -28,6 +28,8 @@ public enum HealthEvent: Sendable, Hashable {
     case upsBackOnline(name: String)
     /// A certificate in use that expires soon (or has expired).
     case certificateExpiring(name: String, validUntil: Date)
+    /// A newer kernel is installed, but the host has not restarted yet.
+    case restartPending(PendingRestart)
 }
 
 extension NotificationMatrix {
@@ -40,7 +42,7 @@ extension NotificationMatrix {
         // Not part of the matrix (its stored shape stays as it is); see `ServerProfile.allowsNotification`.
         case .backupFailed: true
         // App-wide options on this device; the caller only passes in what the user wants to hear about.
-        case .upsOnBattery, .upsBackOnline, .certificateExpiring: true
+        case .upsOnBattery, .upsBackOnline, .certificateExpiring, .restartPending: true
         }
     }
 }
@@ -71,6 +73,8 @@ public struct HealthState: Codable, Sendable, Hashable {
     public var upsOnBattery: Bool
     /// "certificate-id@expiry" of certificates that were already reported. A renewed one has a new expiry.
     public var expiringCertificates: Set<String>
+    /// Newest installed kernel whose restart was already reported. Kept, so each kernel reports once.
+    public var reportedKernel: String?
 
     public init(
         storageProblems: Set<String> = [],
@@ -81,7 +85,8 @@ public struct HealthState: Codable, Sendable, Hashable {
         failedBackups: Set<String> = [],
         poolActivities: [String: StoragePoolInfo.Activity] = [:],
         upsOnBattery: Bool = false,
-        expiringCertificates: Set<String> = []
+        expiringCertificates: Set<String> = [],
+        reportedKernel: String? = nil
     ) {
         self.storageProblems = storageProblems
         self.knownPackageUpdates = knownPackageUpdates
@@ -92,6 +97,7 @@ public struct HealthState: Codable, Sendable, Hashable {
         self.poolActivities = poolActivities
         self.upsOnBattery = upsOnBattery
         self.expiringCertificates = expiringCertificates
+        self.reportedKernel = reportedKernel
     }
 
     /// Every part is optional: a state saved by an older version keeps its baseline instead of being thrown away.
@@ -106,6 +112,7 @@ public struct HealthState: Codable, Sendable, Hashable {
         poolActivities = try c.decodeIfPresent([String: StoragePoolInfo.Activity].self, forKey: .poolActivities) ?? [:]
         upsOnBattery = try c.decodeIfPresent(Bool.self, forKey: .upsOnBattery) ?? false
         expiringCertificates = try c.decodeIfPresent(Set<String>.self, forKey: .expiringCertificates) ?? []
+        reportedKernel = try c.decodeIfPresent(String.self, forKey: .reportedKernel)
     }
 }
 
@@ -126,6 +133,7 @@ public enum HealthEventDetector {
         backups: [BackupTask]? = nil,
         ups: UPSInfo? = nil,
         certificates: [CertificateItem]? = nil,
+        pendingRestart: PendingRestart? = nil,
         volumeFullThreshold: Double = defaultVolumeFullThreshold,
         now: Date = .now
     ) -> (state: HealthState, events: [HealthEvent]) {
@@ -189,6 +197,11 @@ public enum HealthEventDetector {
                 }
             }
             state.expiringCertificates = reported
+        }
+
+        if let pendingRestart, pendingRestart.installed != state.reportedKernel {
+            events.append(.restartPending(pendingRestart))
+            state.reportedKernel = pendingRestart.installed
         }
 
         if let updates {

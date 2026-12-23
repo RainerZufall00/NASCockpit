@@ -219,4 +219,12 @@ struct MockBackendTests {
         try await backend.pullImage("nginx", tag: "latest") { _ in }
         #expect(try await backend.containerImages().contains { $0.reference == "nginx:latest" })
     }
+
+    @Test func restartClearsTheKernelHint() async throws {
+        let backend = MockBackend(spec: DemoData.spec(for: DemoData.proxmoxID)!, latency: .zero, startConnected: true, actionDuration: 0)
+        #expect(try await backend.pendingRestart() != nil)
+        try await backend.perform(.restart) { _ in }
+        #expect(try await backend.pendingRestart() == nil)
+        #expect(try await demo().pendingRestart() == nil)
+    }
 }

@@ -100,6 +100,8 @@ public protocol ServerBackend: Actor {
     func activeConnections() async throws -> [ActiveConnection]
     /// Restart waits until the NAS is back and signed in again; shut down returns once DSM accepted it.
     func perform(_ action: PowerAction, progress: @escaping ProgressHandler) async throws
+    /// `nil` when the running kernel is the newest installed one.
+    func pendingRestart() async throws -> PendingRestart?
     /// The account this app is signed in with (never offered for disabling).
     func signedInUser() async -> String
     /// `nil` when no UPS is set up on the NAS.
@@ -164,6 +166,7 @@ public extension ServerBackend {
     func containerNetworks() async throws -> [ContainerNetwork] { throw BackendError.notSupported }
     func pullImage(_ repository: String, tag: String, progress: @escaping ProgressHandler) async throws { throw BackendError.notSupported }
     func deleteImage(_ repository: String, tag: String) async throws { throw BackendError.notSupported }
+    func pendingRestart() async throws -> PendingRestart? { throw BackendError.notSupported }
     func upsStatus() async throws -> UPSInfo? { throw BackendError.notSupported }
     func certificates() async throws -> [CertificateItem] { throw BackendError.notSupported }
     func blockedAddresses() async throws -> [BlockedAddress] { throw BackendError.notSupported }

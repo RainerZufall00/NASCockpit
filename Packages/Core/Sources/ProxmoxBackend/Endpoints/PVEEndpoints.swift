@@ -144,6 +144,11 @@ enum PVEEndpoints {
             PVEEndpoint(.get, "nodes/\(escape(node))/apt/update", timeout: 20)
         }
 
+        /// Installed versions of the important packages, all installed kernels among them. Needs `Sys.Audit` on the node.
+        static func versions(_ node: String) -> PVEEndpoint<[AptVersionDTO]> {
+            PVEEndpoint(.get, "nodes/\(escape(node))/apt/versions", timeout: 20)
+        }
+
         /// `apt-get update`: refreshes the package index. Installing is not offered by the API.
         static func refresh(_ node: String) -> PVEEndpoint<PVEUPID> {
             PVEEndpoint(.post, "nodes/\(escape(node))/apt/update", params: ["quiet": "1"], timeout: 30)

@@ -335,6 +335,7 @@ struct NotificationOptionsSection: View {
     @AppStorage(NotificationPreferences.volumeThresholdKey) private var volumeThreshold = HealthEventDetector.defaultVolumeFullThreshold
     @AppStorage(NotificationPreferences.upsKey) private var ups = true
     @AppStorage(NotificationPreferences.certificatesKey) private var certificates = true
+    @AppStorage(NotificationPreferences.restartKey) private var restart = true
     @AppStorage(NotificationPreferences.quietHoursEnabledKey) private var quietHours = false
     @AppStorage(NotificationPreferences.quietHoursStartKey) private var quietStart = NotificationPreferences.defaultQuietStart
     @AppStorage(NotificationPreferences.quietHoursEndKey) private var quietEnd = NotificationPreferences.defaultQuietEnd
@@ -353,6 +354,9 @@ struct NotificationOptionsSection: View {
             }
             Toggle(isOn: $certificates) {
                 Label("Expiring Certificates", systemImage: "checkmark.seal")
+            }
+            Toggle(isOn: $restart) {
+                Label("Restart After Kernel Update", systemImage: "arrow.clockwise.circle")
             }
             Toggle(isOn: $quietHours.animation()) {
                 Label("Quiet Hours", systemImage: "moon")

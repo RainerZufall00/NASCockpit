@@ -236,6 +236,13 @@ A second adapter (`ProxmoxBackend`) behind the same `ServerBackend` protocol. Ad
 - Host updates: `GET /nodes/{node}/apt/update` in the aggregated Updates list, "Check for Updates" runs
   `apt update` on the host. The Proxmox API has no call that installs updates, so they are listed only
   (notified by the background refresh like package updates) and installed in the host shell.
+- Restart after a kernel update: Proxmox has no "restart required" flag. `GET /nodes/{node}/apt/versions`
+  (`Sys.Audit`) lists the running kernel and all installed ones; if the newest installed kernel is newer than the
+  running one, the dashboard and the Updates list say "Restart needed" and offer the restart (Face ID). Read every
+  five minutes at most. "Ignore Until the Next Kernel" is stored per server on the device (`IgnoredKernel`), for
+  hosts pinned to an older kernel (`proxmox-boot-tool kernel pin`), which the API does not show. The background
+  refresh notifies once per kernel. Not covered: other reasons for a restart (CPU microcode), self-built kernels
+  and other nodes of the cluster.
 - Host: restart and shut down (`/nodes/{node}/status`), the app waits for the host to come back.
 - Logs: journal (`/nodes/{node}/syslog`) and sign-ins (`service=pvedaemon`).
 - Open Shell: the host page and every running guest offer "Open Shell", which hands `ssh://user@host:port`

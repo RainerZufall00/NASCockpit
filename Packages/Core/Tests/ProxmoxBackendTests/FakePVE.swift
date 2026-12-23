@@ -174,6 +174,8 @@ final class FakePVE: HTTPTransport, Sendable {
                 return .ok(Fixture.json(["data": [["time": 1730000000, "netin": 1200000.5, "netout": 300000.25]]]))
             case "GET nodes/pve/apt/update":
                 return .ok(Fixture.data("apt_update"))
+            case "GET nodes/pve/apt/versions":
+                return .ok(Fixture.data("apt_versions"))
             case "GET nodes/pve/qemu/100/snapshot":
                 return .ok(Fixture.json(["data": [
                     ["name": "current", "parent": "before_update", "running": 1, "description": "You are here!"],

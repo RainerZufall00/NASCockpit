@@ -120,6 +120,13 @@ public actor ProxmoxBackend: ServerBackend {
         }
     }
 
+    public func pendingRestart() async throws -> PendingRestart? {
+        try await read {
+            let node = try await self.connection.node()
+            return PVEMapping.pendingRestart(try await self.connection.call(PVEEndpoints.Apt.versions(node)))
+        }
+    }
+
     /// `apt update` on the host, then waits for it to finish.
     public func refreshUpdateCatalog() async throws {
         try await write(.refreshCatalog) {

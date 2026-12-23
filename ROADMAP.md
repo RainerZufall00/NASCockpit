@@ -25,6 +25,7 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 - [ ] Speicherpool: Wörter in `progress.step` während Reparatur, Erweiterung und Datenbereinigung.
 - [ ] Zertifikate, Auto Block und Aufgabenplaner: Listen, Entsperren und "Run Now".
 - [ ] Container Manager: Details, Images laden und löschen, Netzwerke.
+- [ ] Proxmox: "Restart needed" nach einem echten Kernel-Update, auch mit einem Token, das nur Leserechte hat.
 
 ## Hoher Nutzen
 
@@ -56,6 +57,7 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 
 ## Proxmox VE
 
+- [x] **Neustart nach Kernel-Update**: Hinweis auf dem Dashboard und unter Updates, mit Mitteilung.
 - [ ] **Backup pro Gast**: einen einzelnen Gast sofort sichern (`vzdump` mit `vmid`), Ziel-Speicher wählbar.
 - [ ] **Vorhandene Backups** je Gast auflisten (Speicherinhalt `content=backup`), mit Größe und Notiz.
 - [ ] **Speicher**: Zustand der ZFS-Pools, SMART-Werte der Laufwerke, Belegung je Speicher.
