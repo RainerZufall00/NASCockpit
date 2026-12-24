@@ -125,6 +125,11 @@ public protocol ServerBackend: Actor {
     func rename(_ path: String, to name: String) async throws
     /// Searches the folders and everything below them for names containing the text.
     func searchFiles(_ text: String, in folders: [String]) async throws -> FileSearchResult
+    func fileDetails(_ path: String) async throws -> FileDetails
+    /// Counts everything below the folder on the NAS. Cancelling stops the count there too.
+    func folderSize(_ path: String, progress: @escaping @Sendable (FolderSize) -> Void) async throws -> FolderSize
+    /// MD5 as the NAS computes it, in hexadecimal digits.
+    func checksum(ofFile path: String) async throws -> String
     /// Saves a file to `destination`, which must not exist yet. A folder arrives as a ZIP archive.
     func download(_ path: String, to destination: URL, progress: @escaping ProgressHandler) async throws
     /// Without `replacing`, an existing file with that name makes the upload fail.
@@ -194,6 +199,9 @@ public extension ServerBackend {
     func run(_ task: ScheduledTask) async throws { throw BackendError.notSupported }
     func rename(_ path: String, to name: String) async throws { throw BackendError.notSupported }
     func searchFiles(_ text: String, in folders: [String]) async throws -> FileSearchResult { throw BackendError.notSupported }
+    func fileDetails(_ path: String) async throws -> FileDetails { throw BackendError.notSupported }
+    func folderSize(_ path: String, progress: @escaping @Sendable (FolderSize) -> Void) async throws -> FolderSize { throw BackendError.notSupported }
+    func checksum(ofFile path: String) async throws -> String { throw BackendError.notSupported }
     func download(_ path: String, to destination: URL, progress: @escaping ProgressHandler) async throws { throw BackendError.notSupported }
     func upload(_ file: URL, named name: String, to folder: String, replacing: Bool, progress: @escaping ProgressHandler) async throws {
         throw BackendError.notSupported

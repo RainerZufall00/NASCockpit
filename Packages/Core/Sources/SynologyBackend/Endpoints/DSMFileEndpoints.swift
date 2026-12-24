@@ -1,12 +1,14 @@
 import Foundation
 import Domain
 
-// The rest of File Station: rename, search, download, upload. All documented in Synology's
+// The rest of File Station: rename, search, properties, download, upload. All documented in Synology's
 // File Station API guide.
 
 extension DSMEndpoints.FileStation {
     static let renameAPI = "SYNO.FileStation.Rename"
     static let searchAPI = "SYNO.FileStation.Search"
+    static let folderSizeAPI = "SYNO.FileStation.DirSize"
+    static let checksumAPI = "SYNO.FileStation.MD5"
     static let downloadAPI = "SYNO.FileStation.Download"
     static let uploadAPI = "SYNO.FileStation.Upload"
 
@@ -42,6 +44,34 @@ extension DSMEndpoints.FileStation {
     /// Ends the search and removes its temporary results on the NAS.
     static func endSearch(task: String, method: String) -> DSMEndpoint<EmptyResponse> {
         DSMEndpoint(api: searchAPI, method: method, versions: 2...2, params: ["taskid": DSMEndpoints.jsonString(task)],
+                    documentation: .official)
+    }
+
+    static func details(_ path: String) -> DSMEndpoint<FileListDTO> {
+        DSMEndpoint(api: listAPI, method: "getinfo", versions: 2...2, params: [
+            "path": DSMEndpoints.jsonArray([path]),
+            "additional": DSMEndpoints.jsonArray(["real_path", "size", "owner", "time", "perm"]),
+        ], documentation: .official, timeout: 20)
+    }
+
+    static func startFolderSize(_ path: String) -> DSMEndpoint<TaskStartDTO> {
+        DSMEndpoint(api: folderSizeAPI, method: "start", versions: 2...2, params: ["path": DSMEndpoints.jsonArray([path])],
+                    documentation: .official, timeout: 20)
+    }
+
+    static func startChecksum(_ path: String) -> DSMEndpoint<TaskStartDTO> {
+        DSMEndpoint(api: checksumAPI, method: "start", versions: 2...2, params: ["file_path": DSMEndpoints.jsonString(path)],
+                    documentation: .official, timeout: 20)
+    }
+
+    /// Folder size and checksum are asked for and stopped in the same way.
+    static func fileTaskStatus(_ api: String, task: String) -> DSMEndpoint<FileTaskDTO> {
+        DSMEndpoint(api: api, method: "status", versions: 2...2, params: ["taskid": DSMEndpoints.jsonString(task)],
+                    documentation: .official, timeout: 20)
+    }
+
+    static func stopFileTask(_ api: String, task: String) -> DSMEndpoint<EmptyResponse> {
+        DSMEndpoint(api: api, method: "stop", versions: 2...2, params: ["taskid": DSMEndpoints.jsonString(task)],
                     documentation: .official)
     }
 

@@ -211,6 +211,9 @@ File Station transfers:
   `overwrite=false` would skip it and report success.
 - Transfers use a second `URLSession` with the same pinning delegate and no 5-minute limit. It is not a background
   session: long transfers need the app to stay open.
+- "Properties" (context menu) reads `SYNO.FileStation.List` getinfo. A missing item comes back as "success" with a
+  `code` in its entry. Folder size (`SYNO.FileStation.DirSize`) and MD5 (`SYNO.FileStation.MD5`) are tasks on the NAS
+  without a time limit; closing the sheet stops them. Permissions are shown, not changed.
 - The search runs on the NAS (`SYNO.FileStation.Search`), returns at most 500 matches and stops after 60 s.
 
 ### Proxmox VE

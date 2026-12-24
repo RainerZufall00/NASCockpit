@@ -38,6 +38,63 @@ public struct FileItem: Identifiable, Sendable, Hashable {
     }
 }
 
+/// What "Properties" shows beyond the list. The file system or the account may not provide everything.
+public struct FileDetails: Sendable, Hashable {
+    public var size: Int64?
+    /// Where the item is on the NAS itself: "/volume1/photo/2025".
+    public var realPath: String?
+    public var owner: String?
+    public var group: String?
+    public var created: Date?
+    public var modified: Date?
+    public var accessed: Date?
+    /// An access control list decides, so the Unix permissions say nothing.
+    public var usesACL: Bool
+    /// Unix permissions, written the usual way: 755.
+    public var posixMode: Int?
+    /// What the signed-in account may do.
+    public var access: [FileAccess]?
+
+    public init(size: Int64? = nil, realPath: String? = nil, owner: String? = nil, group: String? = nil, created: Date? = nil,
+                modified: Date? = nil, accessed: Date? = nil, usesACL: Bool = false, posixMode: Int? = nil, access: [FileAccess]? = nil) {
+        self.size = size
+        self.realPath = realPath
+        self.owner = owner
+        self.group = group
+        self.created = created
+        self.modified = modified
+        self.accessed = accessed
+        self.usesACL = usesACL
+        self.posixMode = posixMode
+        self.access = access
+    }
+
+    /// 755 → "rwxr-xr-x". `nil` for anything that is not three octal digits.
+    public static func symbolic(mode: Int) -> String? {
+        guard (0...777).contains(mode) else { return nil }
+        let digits = [mode / 100, mode / 10 % 10, mode % 10]
+        guard digits.allSatisfy({ $0 < 8 }) else { return nil }
+        return digits.map { ($0 & 4 != 0 ? "r" : "-") + ($0 & 2 != 0 ? "w" : "-") + ($0 & 1 != 0 ? "x" : "-") }.joined()
+    }
+}
+
+public enum FileAccess: Sendable, Hashable, CaseIterable {
+    case read, write, append, delete, execute
+}
+
+/// Everything below a folder. While the NAS is counting, the part it has seen so far.
+public struct FolderSize: Sendable, Hashable {
+    public var bytes: Int64
+    public var files: Int
+    public var folders: Int
+
+    public init(bytes: Int64, files: Int, folders: Int) {
+        self.bytes = bytes
+        self.files = files
+        self.folders = folders
+    }
+}
+
 /// Matches of a search through a folder and everything below it.
 public struct FileSearchResult: Sendable, Hashable {
     public var items: [FileItem]

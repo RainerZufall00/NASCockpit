@@ -44,7 +44,7 @@ written down instead of hidden.
 - Live dashboard: load, network, temperature, storage pools with repair progress, volumes, drives and UPS
 - Package Center: update, start, stop · DSM updates with restart handling
 - Container Manager: containers and Compose projects, logs, configuration, images (download, update, clean up), networks
-- File Station: open and share files, upload from Photos and Files, search subfolders, rename, copy, move, delete
+- File Station: open and share files, upload from Photos and Files, search subfolders, properties with folder size, rename, copy, move, delete
 - Hyper Backup: tasks, destination status, *Back Up Now* · Snapshot Replication
 - Security Advisor: result of the last scan per category, failed checks
 - Virtual Machine Manager, Control Panel (users, SSH, update policy, blocked addresses, certificates,

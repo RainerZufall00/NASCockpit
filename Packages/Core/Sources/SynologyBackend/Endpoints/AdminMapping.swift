@@ -69,4 +69,26 @@ extension DSMMapping {
             FileItem(path: $0.path, name: $0.name, isDirectory: $0.isDirectory, size: $0.isDirectory ? nil : $0.size, modified: $0.modified)
         })
     }
+
+    static func fileDetails(_ entry: FileListDTO.Entry) -> FileDetails {
+        let usesACL = entry.usesACL ?? false
+        let keys: [(FileAccess, String)] = [(.read, "read"), (.write, "write"), (.append, "append"), (.delete, "del"), (.execute, "exec")]
+        return FileDetails(
+            size: entry.isDirectory ? nil : entry.size,
+            realPath: entry.realPath,
+            owner: entry.owner,
+            group: entry.group,
+            created: entry.created,
+            modified: entry.modified,
+            accessed: entry.accessed,
+            usesACL: usesACL,
+            posixMode: usesACL ? nil : entry.posix,
+            access: entry.access.isEmpty ? nil : keys.filter { entry.access[$0.1] == true }.map(\.0)
+        )
+    }
+
+    /// `nil` when the answer has no size: "0 bytes" would be a wrong claim.
+    static func folderSize(_ dto: FileTaskDTO) -> FolderSize? {
+        dto.size.map { FolderSize(bytes: $0, files: dto.files ?? 0, folders: dto.folders ?? 0) }
+    }
 }

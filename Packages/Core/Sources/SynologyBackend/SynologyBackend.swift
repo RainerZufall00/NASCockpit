@@ -629,6 +629,58 @@ public actor SynologyBackend: ServerBackend {
 
     private static let searchLimit = 500
 
+    public func fileDetails(_ path: String) async throws -> FileDetails {
+        try await read {
+            try await self.explainingFileErrors {
+                let answer = try await self.connection.call(DSMEndpoints.FileStation.details(path))
+                guard let entry = answer.entries.first else { throw BackendError.invalidResponse }
+                if let code = entry.errorCode, code != 0 { throw DSMError.api(code: code) }
+                return DSMMapping.fileDetails(entry)
+            }
+        }
+    }
+
+    public func folderSize(_ path: String, progress: @escaping @Sendable (FolderSize) -> Void) async throws -> FolderSize {
+        let last = try await fileTask(DSMEndpoints.FileStation.startFolderSize(path)) { status in
+            if let size = DSMMapping.folderSize(status) { progress(size) }
+        }
+        guard let size = DSMMapping.folderSize(last) else { throw BackendError.invalidResponse }
+        return size
+    }
+
+    public func checksum(ofFile path: String) async throws -> String {
+        guard let md5 = try await fileTask(DSMEndpoints.FileStation.startChecksum(path)).md5, !md5.isEmpty else {
+            throw BackendError.invalidResponse
+        }
+        return md5
+    }
+
+    /// Runs a task that only reads. There is no time limit: a share with millions of files takes long, and the user can leave.
+    private func fileTask(_ start: DSMEndpoint<TaskStartDTO>, onStatus: @Sendable (FileTaskDTO) -> Void = { _ in }) async throws -> FileTaskDTO {
+        try await read {
+            try await self.explainingFileErrors {
+                guard let taskID = try await self.connection.call(start).taskID else { throw BackendError.invalidResponse }
+                let connection = self.connection
+                var isFinished = false
+                defer {
+                    // In its own task: this one is usually cancelled, and the NAS would keep reading its disks.
+                    if !isFinished {
+                        Task { _ = try? await connection.call(DSMEndpoints.FileStation.stopFileTask(start.api, task: taskID)) }
+                    }
+                }
+                while true {
+                    let status = try await connection.call(DSMEndpoints.FileStation.fileTaskStatus(start.api, task: taskID))
+                    if status.finished {
+                        isFinished = true
+                        return status
+                    }
+                    onStatus(status)
+                    try await Task.sleep(for: min(self.taskPollInterval, .seconds(1)))
+                }
+            }
+        }
+    }
+
     public func download(_ path: String, to destination: URL, progress: @escaping ProgressHandler) async throws {
         try await read {
             try await self.explainingFileErrors {
@@ -657,9 +709,9 @@ public actor SynologyBackend: ServerBackend {
     }
 
     /// File Station's documented error codes in words instead of a number.
-    private func explainingFileErrors(_ body: () async throws -> Void) async throws {
+    private func explainingFileErrors<T: Sendable>(_ body: () async throws -> T) async throws -> T {
         do {
-            try await body()
+            return try await body()
         } catch DSMError.api(let code) {
             guard let text = DSMEndpoints.FileStation.explanation(code: code) else { throw DSMError.api(code: code) }
             throw BackendError.operationFailed(text)

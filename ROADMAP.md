@@ -21,6 +21,7 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 - [ ] Sicherheitsberater: Liste der Prüfungen (`rule_get` mit `items=ALL`): Form der Antwort und lesbare Titel.
 - [x] Sicherheitsberater: Scan starten. Geht auf DSM 7.4 nicht, der Knopf ist deshalb wieder entfernt.
 - [ ] File Station: Hoch- und Herunterladen mit großen Dateien, auch über VPN.
+- [ ] File Station: Eigenschaften einer Datei, eines Ordners und eines gemeinsamen Ordners, Ordnergröße, MD5.
 - [ ] USV (`SYNO.Core.ExternalDevice.UPS`): Statuswort bei Stromausfall. Bekannt ist nur `usb_ups_status_online`.
 - [ ] Speicherpool: Wörter in `progress.step` während Reparatur, Erweiterung und Datenbereinigung.
 - [ ] Zertifikate, Auto Block und Aufgabenplaner: Listen, Entsperren und "Run Now".
@@ -46,7 +47,7 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 ## Synology
 
 - [x] **File Station**: hochladen (Dateien-App und Fotos), herunterladen, teilen, Vorschau, umbenennen, Suche in
-  Unterordnern.
+  Unterordnern, Eigenschaften mit Ordnergröße und Prüfsumme.
   - [ ] Übertragung fortsetzen, wenn die App in den Hintergrund geht (Background-`URLSession`).
 - [ ] **Speicher-Manager**
   - [ ] SMART-Schnelltest und erweiterten Test starten, Ergebnis anzeigen.

@@ -169,6 +169,7 @@ struct FolderView: View {
     @State private var photos: [PhotosPickerItem] = []
     /// Folder of a search result the user wants to see.
     @State private var revealed: FileItem?
+    @State private var inspected: FileItem?
     @Environment(OperationCenter.self) private var center
 
     /// Larger files are loaded only after a question.
@@ -243,6 +244,10 @@ struct FolderView: View {
         }
         .modifier(UploadPickers(upload: upload, showPhotos: $showPhotos, showFiles: $showFiles, photos: $photos))
         .modifier(DownloadSheets(download: download))
+        .sheet(item: $inspected) { item in
+            // A search can start at the root, but only the first level there holds shared folders.
+            FilePropertiesView(backend: model.backend, item: item, isShare: item.parentPath == "/")
+        }
         .navigationDestination(item: $revealed) { folder in
             FolderView(backend: model.backend, serverName: serverName, path: folder.path, title: folder.name)
         }
@@ -340,6 +345,7 @@ struct FolderView: View {
                     let parent = item.parentPath
                     revealed = FileItem(path: parent, name: (parent as NSString).lastPathComponent, isDirectory: true)
                 }
+                propertiesButton(item)
             }
             .confirmationDialog(
                 openPrompt(for: item)?.title ?? "",
@@ -388,6 +394,10 @@ struct FolderView: View {
         }
     }
 
+    private func propertiesButton(_ item: FileItem) -> some View {
+        Button("Properties", systemImage: "info.circle") { inspected = item }
+    }
+
     private func row(_ item: FileItem) -> some View {
         let operation = visibleOperation(for: item)
         let busy = isBusy(item)
@@ -403,6 +413,7 @@ struct FolderView: View {
             }
         }
         .contextMenu {
+            propertiesButton(item)
             if !model.isRoot, !busy {
                 shareButton(item)
                 Divider()
@@ -594,6 +605,21 @@ private struct DownloadSheets: ViewModifier {
     }
 }
 
+struct FileIcon: View {
+    let item: FileItem
+    let isShare: Bool
+    let size: CGFloat
+
+    var body: some View {
+        if isShare {
+            IconBadge("externaldrive.fill", color: .indigo, size: size)
+        } else {
+            IconBadge(item.isDirectory ? "folder.fill" : FileRow.symbol(for: item.name),
+                      color: Palette.fileColor(for: item.name, isDirectory: item.isDirectory), size: size)
+        }
+    }
+}
+
 struct FileRow: View {
     let item: FileItem
     let isShare: Bool
@@ -603,12 +629,7 @@ struct FileRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            if isShare {
-                IconBadge("externaldrive.fill", color: .indigo, size: 34)
-            } else {
-                IconBadge(item.isDirectory ? "folder.fill" : FileRow.symbol(for: item.name),
-                          color: Palette.fileColor(for: item.name, isDirectory: item.isDirectory), size: 34)
-            }
+            FileIcon(item: item, isShare: isShare, size: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                     .fixedSize(horizontal: false, vertical: true)

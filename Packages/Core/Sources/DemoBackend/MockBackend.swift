@@ -604,6 +604,36 @@ public actor MockBackend: ServerBackend {
         return FileSearchResult(items: FileItem.sorted(Array(matches)))
     }
 
+    public func fileDetails(_ path: String) async throws -> FileDetails {
+        try requireConnection()
+        try await Task.sleep(for: latency)
+        guard let item = tree[FileItem.parent(of: path)]?.first(where: { $0.path == path }) else { throw BackendError.notSupported }
+        return FileDetails(
+            size: item.size, realPath: "/volume1\(path)", owner: "anna", group: "users",
+            created: item.modified?.addingTimeInterval(-86_400 * 12), modified: item.modified, accessed: item.modified?.addingTimeInterval(3_600),
+            usesACL: item.isDirectory, posixMode: item.isDirectory ? nil : 644, access: item.isDirectory ? FileAccess.allCases : [.read, .write, .append, .delete]
+        )
+    }
+
+    public func folderSize(_ path: String, progress: @escaping @Sendable (FolderSize) -> Void) async throws -> FolderSize {
+        try requireConnection()
+        let below = tree.values.joined().filter { $0.path.hasPrefix(path + "/") }
+        var size = FolderSize(bytes: 0, files: 0, folders: 0)
+        for item in below {
+            try await simulate(seconds: 0.2)
+            size.bytes += item.size ?? 0
+            if item.isDirectory { size.folders += 1 } else { size.files += 1 }
+            progress(size)
+        }
+        return size
+    }
+
+    public func checksum(ofFile path: String) async throws -> String {
+        try requireConnection()
+        try await simulate(seconds: 1.2)
+        return "5d41402abc4b2a76b9719d911017c592"
+    }
+
     /// Every demo file is a short text, whatever its name says.
     public func download(_ path: String, to destination: URL, progress: @escaping ProgressHandler) async throws {
         try requireConnection()

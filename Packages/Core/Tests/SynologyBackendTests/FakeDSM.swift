@@ -69,6 +69,8 @@ final class FakeDSM: HTTPTransport, Sendable {
         /// What `SYNO.FileStation.Download` answers: a file, or a DSM error as JSON.
         var downloadError: Int?
         var fileContent = Data("file content".utf8)
+        /// What `SYNO.FileStation.List` / getinfo answers instead of the fixture.
+        var fileInfo: String?
     }
 
     struct State: Sendable {
@@ -307,6 +309,21 @@ final class FakeDSM: HTTPTransport, Sendable {
                     return .data(Fixture.data("container_details"))
                 case ("SYNO.Core.TaskScheduler", "get_history_status_list"):
                     return .data(Fixture.data("task_runs"))
+                case ("SYNO.FileStation.DirSize", "start"), ("SYNO.FileStation.MD5", "start"):
+                    state.polls = 0
+                    return .data(Data(#"{"success":true,"data":{"taskid":"FileStation_51D00B7912CDE0B2"}}"#.utf8))
+                case ("SYNO.FileStation.DirSize", "status"):
+                    state.polls += 1
+                    let done = state.polls > state.config.unfinishedPolls
+                    return .data(Data(#"{"success":true,"data":{"finished":\#(done),"num_dir":\#(state.polls),"num_file":\#(state.polls * 10),"total_size":\#(state.polls * 1000)}}"#.utf8))
+                case ("SYNO.FileStation.MD5", "status"):
+                    state.polls += 1
+                    let done = state.polls > state.config.unfinishedPolls
+                    return .data(Data((done ? #"{"success":true,"data":{"finished":true,"md5":"6336c5a59aa63dd2042783f88e15410a"}}"# : #"{"success":true,"data":{"finished":false}}"#).utf8))
+                case ("SYNO.FileStation.DirSize", "stop"), ("SYNO.FileStation.MD5", "stop"):
+                    return .data(Fixture.ok)
+                case ("SYNO.FileStation.List", "getinfo"):
+                    return .data(state.config.fileInfo.map { Data($0.utf8) } ?? Fixture.data("file_info"))
                 case ("SYNO.FileStation.List", "list_share"):
                     return .data(Fixture.data("file_shares"))
                 case ("SYNO.FileStation.List", "list"):

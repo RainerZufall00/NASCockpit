@@ -1,0 +1,23 @@
+{
+ "success": true,
+ "data": {
+  "files": [
+   {
+    "isdir": false,
+    "name": "cover.jpg",
+    "path": "/photo/cover.jpg",
+    "additional": {
+     "real_path": "/volume1/photo/cover.jpg",
+     "size": 3100000,
+     "owner": { "gid": 100, "group": "users", "uid": 1026, "user": "anna" },
+     "time": { "atime": 1762500000, "crtime": 1762300000, "ctime": 1762400001, "mtime": 1762400000 },
+     "perm": {
+      "acl": { "append": true, "del": false, "exec": false, "read": true, "write": true },
+      "is_acl_mode": false,
+      "posix": 644
+     }
+    }
+   }
+  ]
+ }
+}

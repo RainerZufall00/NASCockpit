@@ -34,6 +34,8 @@
  "SYNO.Virtualization.API.Guest.Action":{"path":"entry.cgi","minVersion":1,"maxVersion":1},
  "SYNO.FileStation.Rename":{"path":"entry.cgi","minVersion":1,"maxVersion":2},
  "SYNO.FileStation.Search":{"path":"entry.cgi","minVersion":1,"maxVersion":2},
+ "SYNO.FileStation.DirSize":{"path":"entry.cgi","minVersion":1,"maxVersion":2},
+ "SYNO.FileStation.MD5":{"path":"entry.cgi","minVersion":1,"maxVersion":2},
  "SYNO.FileStation.Download":{"path":"entry.cgi","minVersion":1,"maxVersion":2},
  "SYNO.FileStation.Upload":{"path":"entry.cgi","minVersion":2,"maxVersion":3},
  "SYNO.Core.ExternalDevice.UPS":{"path":"entry.cgi","minVersion":1,"maxVersion":1},

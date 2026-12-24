@@ -182,6 +182,12 @@ struct MockBackendTests {
         await #expect(throws: BackendError.self) { try await backend.rename("/home/Papers", to: "archive") }
     }
 
+    @Test func countsAFolder() async throws {
+        let size = try await demo().folderSize("/home/Documents") { _ in }
+        #expect(size == FolderSize(bytes: 2_400_000, files: 1, folders: 2))
+        #expect(try await demo().fileDetails("/home/Documents/Lease.pdf").size == 2_400_000)
+    }
+
     @Test func searchesSubfolders() async throws {
         let result = try await demo().searchFiles("lease", in: ["/home"])
         #expect(result.items.map(\.path) == ["/home/Documents/Lease.pdf"])

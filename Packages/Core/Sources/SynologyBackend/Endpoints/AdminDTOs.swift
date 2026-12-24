@@ -97,7 +97,27 @@ struct ConnectionListDTO: Decodable, Sendable {
     }
 }
 
-/// SYNO.FileStation.List / list_share and list (official)
+/// SYNO.FileStation.DirSize and SYNO.FileStation.MD5 / status (official)
+struct FileTaskDTO: Decodable, Sendable {
+    let finished: Bool
+    let size: Int64?
+    let files: Int?
+    let folders: Int?
+    let md5: String?
+
+    private enum CodingKeys: String, CodingKey { case finished, total_size, num_file, num_dir, md5 }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        finished = c.lossyBool(.finished) ?? false
+        size = c.lossyInt64(.total_size)
+        files = c.lossyInt(.num_file)
+        folders = c.lossyInt(.num_dir)
+        md5 = c.lossyString(.md5)
+    }
+}
+
+/// SYNO.FileStation.List / list_share, list and getinfo (official)
 struct FileListDTO: Decodable, Sendable {
     struct Entry: Decodable, Sendable {
         let path: String
@@ -105,9 +125,21 @@ struct FileListDTO: Decodable, Sendable {
         let isDirectory: Bool
         let size: Int64?
         let modified: Date?
+        // Only asked for by getinfo.
+        let created: Date?
+        let accessed: Date?
+        let realPath: String?
+        let owner: String?
+        let group: String?
+        let usesACL: Bool?
+        let posix: Int?
+        /// "read", "write", … → allowed for the signed-in account.
+        let access: [String: Bool]
+        /// getinfo reports a missing item here and still answers "success".
+        let errorCode: Int?
 
-        private enum CodingKeys: String, CodingKey { case path, name, isdir, additional }
-        private enum Additional: String, CodingKey { case size, time }
+        private enum CodingKeys: String, CodingKey { case path, name, isdir, additional, code }
+        private enum Additional: String, CodingKey { case size, time, real_path, owner, perm }
 
         init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -117,7 +149,23 @@ struct FileListDTO: Decodable, Sendable {
             let extra = try? c.nestedContainer(keyedBy: Additional.self, forKey: .additional)
             size = extra?.lossyInt64(.size)
             let time = try? extra?.nestedContainer(keyedBy: AnyKey.self, forKey: .time)
-            modified = time?.lossyDouble(AnyKey("mtime")).map { Date(timeIntervalSince1970: $0) }
+            func date(_ key: String) -> Date? {
+                // 0: the file system does not keep this one.
+                time?.lossyDouble(AnyKey(key)).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }
+            }
+            modified = date("mtime")
+            created = date("crtime")
+            accessed = date("atime")
+            realPath = extra?.lossyString(.real_path)
+            let names = try? extra?.nestedContainer(keyedBy: AnyKey.self, forKey: .owner)
+            owner = names?.lossyString(AnyKey("user"))
+            group = names?.lossyString(AnyKey("group"))
+            let perm = try? extra?.nestedContainer(keyedBy: AnyKey.self, forKey: .perm)
+            usesACL = perm?.lossyBool(AnyKey("is_acl_mode"))
+            posix = perm?.lossyInt(AnyKey("posix"))
+            let acl = try? perm?.nestedContainer(keyedBy: AnyKey.self, forKey: AnyKey("acl"))
+            access = (acl?.allKeys ?? []).reduce(into: [:]) { $0[$1.stringValue] = acl?.lossyBool($1) }
+            errorCode = c.lossyInt(.code)
         }
     }
 
