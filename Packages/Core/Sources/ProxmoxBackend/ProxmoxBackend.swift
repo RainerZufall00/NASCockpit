@@ -230,6 +230,8 @@ public actor ProxmoxBackend: ProxmoxHost {
         }
     }
 
+    public func reachedAddress() async -> ServerAddress? { await connection.activeAddress }
+
     public func signedInUser() async -> String {
         await connection.username
     }

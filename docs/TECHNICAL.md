@@ -276,6 +276,9 @@ TOTP challenge). The node is always `localhost`.
 - Sign-in: password (+ TOTP), API token or OpenID Connect. Tokens of the Backup Server have no rights of their own:
   the token the app creates after a browser sign-in gets the role `Admin` on `/` (`PUT /access/acl`), limited by the
   user's own rights. If that fails, the app deletes the token again.
+- Signing in as root (both Proxmox products) shows how to create a dedicated user with a token. Each step links to its
+  page in the web interface (`ProxmoxWebPage`): `#pbsAccessControlPanel:users`, on Proxmox VE the state in the fragment
+  plus `?mobile=0`. The page IDs come from the web interfaces' source; an unknown one opens the start page.
 - Dashboard: host status, datastores and root file system as volumes, disks. The disk list reads SMART values, so it
   is fetched once an hour at most.
 - Datastores: usage, deduplication, estimated date when full, maintenance mode, namespaces, backup groups and their

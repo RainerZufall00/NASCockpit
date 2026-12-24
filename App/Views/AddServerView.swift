@@ -12,6 +12,8 @@ struct AccountHint: Hashable {
     var lacksTwoFactor: Bool
     /// OpenID sign-in: offer to create an API token for unattended sign-ins.
     var offersAPIToken: Bool
+    /// Proxmox: where the web interface answers.
+    var webAddress: ServerAddress?
 
     var isEmpty: Bool { !usesBuiltInAdmin && !lacksTwoFactor }
 }
@@ -201,7 +203,8 @@ final class AddServerModel {
                 kind: kind,
                 usesBuiltInAdmin: isProxmox ? signedIn.lowercased().hasPrefix("root@") : username.trimmingCharacters(in: .whitespaces).lowercased() == "admin",
                 lacksTwoFactor: authMethod == .password && !usedOTP,
-                offersAPIToken: authMethod.isOpenID
+                offersAPIToken: authMethod.isOpenID,
+                webAddress: await (backend as? any ProxmoxHost)?.reachedAddress()
             ))
         } catch {
             let error = BackendError(error)
@@ -236,6 +239,23 @@ final class AddServerModel {
         profile?.pinnedSPKI = certificate.spkiSHA256
         profile?.trustedCertificateName = certificate.publicName
         await attempt(otp: nil)
+    }
+
+    /// Back to the form with the server filled in, to sign in with the token of a dedicated account instead.
+    func switchToAPIToken() async {
+        guard !isFinishing, !adopted else { return }
+        let old = backend
+        backend = nil
+        profile = nil
+        password = ""
+        otp = ""
+        usedOTP = false
+        errorMessage = nil
+        proxmoxAuth = .apiToken
+        tokenID = DedicatedAccountGuide.suggestedTokenID(kind)
+        tokenSecret = ""
+        step = .form
+        await old?.disconnect()
     }
 
     func submitOTP() async {
@@ -351,6 +371,8 @@ struct AddServerView: View {
                     }
                 case .finished(let hint):
                     FinishedView(serverName: model.name, hint: hint, isFinishing: model.isFinishing, createsAPIToken: $model.createsAPIToken, errorMessage: model.errorMessage) {
+                        Task { await model.switchToAPIToken() }
+                    } onDone: {
                         Task {
                             await model.finish(into: manager)
                             if model.isAdopted { dismiss() }
@@ -564,9 +586,8 @@ private struct FinishedView: View {
     let isFinishing: Bool
     @Binding var createsAPIToken: Bool
     let errorMessage: String?
+    let signInWithToken: () -> Void
     let onDone: () -> Void
-
-    private var accessMenu: String { hint.kind == .proxmoxBackup ? "Access Control" : "Datacenter → Permissions" }
 
     var body: some View {
         ScrollView {
@@ -602,14 +623,16 @@ private struct FinishedView: View {
                             .font(.headline)
                         if hint.usesBuiltInAdmin {
                             if hint.kind.isProxmox {
-                                Text("You signed in as root@pam. Consider a dedicated user (\(accessMenu) → \(hint.kind == .proxmoxBackup ? "User Management" : "Users")) with an API token for this app, so root stays out of the Keychain of a phone.")
+                                DedicatedAccountGuide(kind: hint.kind, address: hint.webAddress, signInWithToken: signInWithToken)
+                                    .disabled(isFinishing)
                             } else {
                                 Text("You signed in with the built-in “admin” account. It is the first target of attacks. Create a separate account in the “administrators” group for this app (Control Panel → User & Group) and disable “admin”.")
                             }
                         }
                         if hint.lacksTwoFactor {
                             if hint.kind.isProxmox {
-                                Text("This account has no two-factor authentication. Turn it on in Proxmox (\(accessMenu) → Two Factor), or use an API token for this app and keep the password for the web UI only.")
+                                Text("This account has no two-factor authentication. Turn it on in Proxmox, or use an API token for this app and keep the password for the web UI only.")
+                                ProxmoxPageLink(page: .twoFactor, kind: hint.kind, address: hint.webAddress)
                             } else {
                                 Text("This account has no two-factor authentication. Turn it on in DSM (Personal → Security → 2-Factor Authentication). The app asks for the code only once and then remembers this device.")
                             }

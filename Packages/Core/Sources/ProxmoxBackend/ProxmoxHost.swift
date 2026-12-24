@@ -6,6 +6,8 @@ import Domain
 public protocol ProxmoxHost: ServerBackend {
     /// Lets the next `connect` open the browser for an OpenID sign-in (only for user-driven connects).
     func setInteractiveSignIn(_ allowed: Bool) async
+    /// The address in use, for links to the web interface.
+    func reachedAddress() async -> ServerAddress?
     /// Realms the host offers, without signing in (add-server flow: pick the OpenID realm).
     func availableRealms() async throws -> [(realm: String, type: String, comment: String?)]
     /// Creates an API token for the signed-in user so later sign-ins need no browser, and switches this

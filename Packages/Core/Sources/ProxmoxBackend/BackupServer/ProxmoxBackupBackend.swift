@@ -59,6 +59,7 @@ public actor ProxmoxBackupBackend: ProxmoxHost {
     public func disconnect() async { await connection.disconnect() }
     public func trustCertificate(_ certificate: CertificateInfo) async { await connection.trust(certificate) }
     public func signedInUser() async -> String { await connection.username }
+    public func reachedAddress() async -> ServerAddress? { await connection.activeAddress }
     public func deniedActions() async -> Set<WriteAction> { denied }
 
     public func availableRealms() async throws -> [(realm: String, type: String, comment: String?)] {
