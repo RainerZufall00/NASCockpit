@@ -282,9 +282,15 @@ TOTP challenge). The node is always `localhost`.
   backups with size, protection, encryption and verification state. "Verify" checks one backup or a whole group
   (`POST /admin/datastore/{store}/verify`; a group skips backups verified in the last 30 days). The app only waits
   until the server has accepted the task.
+- One backup: protect it (`PUT …/protected`), edit its comment (`GET`/`PUT …/notes`; the list only has the first line, so
+  the whole text is read before editing) and delete it (`DELETE …/snapshots`, confirmation and Face ID, never while it is
+  protected). A 403 is shown but does not hide the action, because rights differ between datastores and owners.
 - Jobs: verify, prune, sync and garbage collection with last result and next run; run now and cancel. Starting a prune
   job deletes backups, so it needs Face ID.
-- Deleting single backups or groups is left out on purpose. That stays in the web interface.
+- Left out on purpose: deleting whole groups, creating or changing jobs, datastores, namespaces, users and remotes, tape
+  backup, and browsing files inside a backup. That stays in the web interface.
+- Task logs (`GET /nodes/localhost/tasks/{upid}/log`): opened from a job or from the task list. The app loads the last 500
+  lines, earlier ones on request, and follows a running task every three seconds.
 - Logs: journal, sign-ins and the task list. Host updates and "Restart needed" work as on Proxmox VE.
 - Notifications: failed jobs use the "Failed Jobs" switch (the same setting as failed backups).
 

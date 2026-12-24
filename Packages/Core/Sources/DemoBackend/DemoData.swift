@@ -350,7 +350,7 @@ public enum DemoData {
         let midnight = Calendar.current.startOfDay(for: now.addingTimeInterval(86_400))
         func job(_ id: String, _ name: String, _ result: BackupResult, hoursAgo: Double, next: Date, deletesBackups: Bool = false) -> BackupTask {
             BackupTask(id: id, name: name, destination: .other("main"), lastResult: result, lastBackup: now.addingTimeInterval(-hoursAgo * 3600),
-                       nextBackup: next, deletesBackups: deletesBackups)
+                       nextBackup: next, deletesBackups: deletesBackups, lastTaskID: "demo/\(id)")
         }
         return [
             job("verify:v-1", "Verification · main", .success, hoursAgo: 9, next: midnight.addingTimeInterval(5 * 3600)),
@@ -358,6 +358,18 @@ public enum DemoData {
             job("gc:main", "Garbage collection · main", .success, hoursAgo: 72, next: midnight.addingTimeInterval(4 * 86_400)),
             job("sync:s-1", "Sync · offsite:tank → main", .partial, hoursAgo: 2, next: now.addingTimeInterval(4 * 3600)),
         ]
+    }
+
+    static func taskLog(warnings: Bool, endedAt end: Date) -> [TaskLogPage.Line] {
+        var texts = ["starting task on datastore 'main'", "found 5 groups"]
+        for group in ["ct/200", "ct/201", "host/laptop", "vm/100", "vm/102"] {
+            texts += ["group \(group)", "  14 backups checked in 21.40 seconds, speed 412.75 MiB/s (0 errors)"]
+        }
+        if warnings { texts.append("warning: 'offsite' answered slowly, tried again") }
+        texts.append(warnings ? "TASK WARNINGS: 1" : "TASK OK")
+        return texts.enumerated().map { index, text in
+            TaskLogPage.Line(id: index + 1, date: end.addingTimeInterval(Double(index + 1 - texts.count) * 12), text: text)
+        }
     }
 
     static func backupGroups(now: Date = .now) -> [BackupGroup] {

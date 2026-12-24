@@ -127,9 +127,11 @@ struct PBSJobDTO: Decodable, Sendable {
     let lastState: String?
     let lastEnd: Double?
     let lastUPID: String?
+    /// The same for a garbage collection.
+    let upid: String?
 
     private enum CodingKeys: String, CodingKey {
-        case id, store, comment, disable, remote
+        case id, store, comment, disable, remote, upid
         case namespace = "ns", remoteStore = "remote-store", direction = "sync-direction", nextRun = "next-run"
         case lastState = "last-run-state", lastEnd = "last-run-endtime", lastUPID = "last-run-upid"
     }

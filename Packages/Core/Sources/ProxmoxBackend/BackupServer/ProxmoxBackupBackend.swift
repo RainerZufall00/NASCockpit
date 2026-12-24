@@ -5,7 +5,7 @@ import Networking
 /// `ServerBackend` adapter for Proxmox Backup Server. Same sign-in and conventions as Proxmox VE, different content:
 /// datastores with their backups, and the jobs that check, prune, copy and clean them.
 ///
-/// Deleting backups is left out on purpose: they are the last line of defence, and prune jobs do it by rule.
+/// Only single backups can be deleted. Whole groups and datastores are left to the web interface on purpose.
 public actor ProxmoxBackupBackend: ProxmoxHost {
     public nonisolated let serverID: ServerID
     public nonisolated let events: AsyncStream<BackendEvent>
@@ -128,7 +128,23 @@ public actor ProxmoxBackupBackend: ProxmoxHost {
     }
 
     public func verify(_ group: BackupGroup, snapshot: BackupSnapshot?) async throws {
-        try await write(.verifyBackups) { _ = try await self.connection.call(PBSEndpoints.verify(group, snapshot: snapshot)) }
+        try await write(nil) { _ = try await self.connection.call(PBSEndpoints.verify(group, snapshot: snapshot)) }
+    }
+
+    public func setProtection(_ isProtected: Bool, of snapshot: BackupSnapshot, in group: BackupGroup) async throws {
+        try await write(nil) { _ = try await self.connection.call(PBSEndpoints.setProtection(isProtected, group, snapshot)) }
+    }
+
+    public func comment(of snapshot: BackupSnapshot, in group: BackupGroup) async throws -> String {
+        try await read { try await self.connection.call(PBSEndpoints.notes(group, snapshot)) }
+    }
+
+    public func setComment(_ comment: String, of snapshot: BackupSnapshot, in group: BackupGroup) async throws {
+        try await write(nil) { _ = try await self.connection.call(PBSEndpoints.setNotes(comment, group, snapshot)) }
+    }
+
+    public func delete(_ snapshot: BackupSnapshot, in group: BackupGroup) async throws {
+        try await write(nil) { _ = try await self.connection.call(PBSEndpoints.delete(group, snapshot)) }
     }
 
     // MARK: Jobs
@@ -136,7 +152,7 @@ public actor ProxmoxBackupBackend: ProxmoxHost {
     public func backupTasks() async throws -> [BackupTask] {
         try await read {
             let (jobs, running) = try await self.jobs()
-            let collecting = Set(running.compactMap(\.id))
+            let collecting = Dictionary(running.compactMap { task in task.id.flatMap { id in task.upid.map { (id, $0) } } }) { first, _ in first }
             return jobs.compactMap { PBSMapping.task($0.kind, $0.job, collecting: collecting) }
         }
     }
@@ -208,6 +224,21 @@ public actor ProxmoxBackupBackend: ProxmoxHost {
         }
     }
 
+    public func taskLog(_ id: String, from line: Int?, limit: Int) async throws -> TaskLogPage {
+        try await read {
+            // Asked first: a task that ends in between only means one more look, not a missing last line.
+            let status = try? await self.connection.call(PVEEndpoints.Node.taskStatus(PBSEndpoints.node, upid: id))
+            var start = line ?? 1
+            if line == nil {
+                let total = try await self.connection.callWithTotal(PBSEndpoints.taskLog(id, start: 1, limit: 1)).total ?? 0
+                start = max(1, total - limit + 1)
+            }
+            let (list, total) = try await self.connection.callWithTotal(PBSEndpoints.taskLog(id, start: start, limit: limit))
+            let lines = list.enumerated().map { TaskLogPage.Line(id: $1.n ?? start + $0, raw: $1.t ?? "") }
+            return TaskLogPage(lines: lines, total: total ?? lines.last?.id ?? 0, isRunning: status.map { !$0.isFinished } ?? false)
+        }
+    }
+
     /// The API numbers the lines from the oldest one on, so the newest page needs their count first. After that, the
     /// offset is the number of older lines that are left; new lines at the end do not move it.
     private func journal(_ query: LogQuery) async throws -> LogPage {
@@ -256,12 +287,13 @@ public actor ProxmoxBackupBackend: ProxmoxHost {
         }
     }
 
-    /// Maps errors and remembers 403 so the UI can hide the action for this host.
-    private func write(_ action: WriteAction, _ body: () async throws -> Void) async throws {
+    /// Maps errors and remembers 403 so the UI can hide the action for this host. `nil`: rights differ between
+    /// datastores and owners, so a 403 says nothing about the next backup.
+    private func write(_ action: WriteAction?, _ body: () async throws -> Void) async throws {
         do {
             try await body()
         } catch PVEError.permissionDenied {
-            denied.insert(action)
+            if let action { denied.insert(action) }
             throw BackendError.actionNotPermitted
         } catch {
             throw PVEError.backendError(from: error)

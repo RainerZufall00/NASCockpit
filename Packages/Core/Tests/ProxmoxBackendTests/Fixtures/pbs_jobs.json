@@ -5,6 +5,6 @@
           {"id":"p-2","store":"archive","disable":true,"schedule":"daily","next-run":1766620800}],
  "pull":[{"id":"s-in","store":"main","remote":"offsite","remote-store":"tank","schedule":"hourly","last-run-state":"WARNINGS: 2","last-run-endtime":1766534400,"last-run-upid":"UPID:pbs:s1"}],
  "push":[{"id":"s-out","store":"main","remote":"cloud","remote-store":"copy","sync-direction":"push","last-run-state":"sync aborted","last-run-endtime":1766534400,"last-run-upid":"UPID:pbs:s2"}],
- "gc":[{"store":"main","schedule":"sat 03:00","next-run":1766800000,"last-run-state":"OK","last-run-endtime":1766200000,"index-data-bytes":1,"disk-bytes":1},
+ "gc":[{"store":"main","schedule":"sat 03:00","next-run":1766800000,"last-run-state":"OK","last-run-endtime":1766200000,"upid":"UPID:pbs:g1","index-data-bytes":1,"disk-bytes":1},
        {"store":"archive","index-data-bytes":0,"disk-bytes":0}]
 }

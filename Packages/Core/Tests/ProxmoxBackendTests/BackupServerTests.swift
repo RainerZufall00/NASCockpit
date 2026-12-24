@@ -159,6 +159,41 @@ struct BackupServerDataTests {
         #expect(server.calls("GET", "admin/datastore/main/groups").last?.params == [:])
     }
 
+    @Test func changingASingleBackup() async throws {
+        let (backend, server) = try await makeServer()
+        let group = try #require(try await backend.backupGroups(in: "main", namespace: "site/lab").last)
+        let snapshot = try await backend.backupSnapshots(of: group)[2]
+        let key = ["ns": "site/lab", "backup-type": "vm", "backup-id": "101", "backup-time": "1766358000"]
+
+        try await backend.setProtection(true, of: snapshot, in: group)
+        try await backend.setProtection(false, of: snapshot, in: group)
+        #expect(server.calls("PUT", "admin/datastore/main/protected").map(\.params) == ["1", "0"].map { value in key.merging(["protected": value]) { $1 } })
+
+        // The list only has the first line, so the whole comment is read before it is edited.
+        #expect(try await backend.comment(of: snapshot, in: group) == "before upgrade\nsecond line")
+        try await backend.setComment("a=b & c\nü", of: snapshot, in: group)
+        try await backend.setComment("", of: snapshot, in: group)
+        #expect(server.calls("PUT", "admin/datastore/main/notes").map(\.params["notes"]) == ["a=b & c\nü", ""])
+
+        try await backend.delete(snapshot, in: group)
+        #expect(server.calls("DELETE", "admin/datastore/main/snapshots").map(\.params) == [key])
+    }
+
+    /// Rights can differ per datastore and owner: one refusal must not hide the action everywhere.
+    @Test func refusalForOneBackupIsNotRemembered() async throws {
+        let (backend, server) = try await makeServer()
+        let group = try #require(try await backend.backupGroups(in: "main", namespace: "").last)
+        let snapshot = try await backend.backupSnapshots(of: group)[1]
+        server.configure {
+            $0.errors["PUT admin/datastore/main/protected"] = (403, "no permissions on /datastore/main")
+            $0.errors["DELETE admin/datastore/main/snapshots"] = (400, "cannot remove protected snapshot")
+        }
+        let before = await backend.deniedActions()
+        await #expect(throws: BackendError.actionNotPermitted) { try await backend.setProtection(false, of: snapshot, in: group) }
+        await #expect(throws: BackendError.operationFailed("cannot remove protected snapshot")) { try await backend.delete(snapshot, in: group) }
+        #expect(await backend.deniedActions() == before)
+    }
+
     @Test func updatesAndKernel() async throws {
         let (backend, _) = try await makeServer()
         #expect(try await backend.updates().map(\.name) == ["proxmox-backup-server"])
@@ -183,9 +218,12 @@ struct BackupServerJobTests {
         #expect(tasks[1].destination == .other("main/site/lab"))
         #expect(tasks[3].nextBackup == nil)
         #expect(tasks[0].needsAttention)
+        #expect(tasks.map(\.lastTaskID) == ["UPID:pbs:v1", "UPID:pbs:v2", "UPID:pbs:p1", nil, "UPID:pbs:g1", nil, "UPID:pbs:s1", "UPID:pbs:s2"])
 
         server.configure { $0.runningCollection = true }
-        #expect(try await backend.backupTasks()[4].activity == .running(progress: nil))
+        let collection = try await backend.backupTasks()[4]
+        #expect(collection.activity == .running(progress: nil))
+        #expect(collection.lastTaskID == "UPID:pbs:gc:main")
     }
 
     @Test func olderServersLackSomeJobLists() async throws {
@@ -228,6 +266,28 @@ struct BackupServerJobTests {
         #expect(page.entries[1].message.hasPrefix("Verification · main:v-1a2b · verification failed"))
         #expect(page.entries[3].message.hasPrefix("zfscreate"))
         #expect(page.nextOffset == nil)
+        #expect(page.entries.map(\.taskID) == ["UPID:pbs:1", "UPID:pbs:2", "UPID:pbs:3", "UPID:pbs:4"])
+    }
+
+    @Test func taskLogOpensAtTheEnd() async throws {
+        let (backend, server) = try await makeServer()
+        let end = try await backend.taskLog("UPID:pbs:v1", from: nil, limit: 500)
+        #expect(end.lines.map(\.id) == Array(701...1200))
+        #expect(end.total == 1200)
+        #expect(!end.isRunning)
+        #expect(end.lines.last?.text == "TASK ERROR: verification failed")
+        #expect(end.lines.last?.level == .error)
+        #expect(end.lines.last?.date == Date(timeIntervalSince1970: 1_798_074_000))
+        #expect(try await backend.taskLog("UPID:pbs:v1", from: 201, limit: 500).lines.map(\.id) == Array(201...700))
+
+        // A running task: only what is new.
+        server.configure { $0.taskIsRunning = true; $0.taskLines = 1210 }
+        let new = try await backend.taskLog("UPID:pbs:v1", from: 1201, limit: 500)
+        #expect(new.lines.map(\.id) == Array(1201...1210))
+        #expect(new.isRunning)
+        // Shorter than one page.
+        server.configure { $0.taskLines = 3 }
+        #expect(try await backend.taskLog("UPID:pbs:v1", from: nil, limit: 500).lines.map(\.id) == [1, 2, 3])
     }
 
     @Test func journalStartsWithTheNewestLine() async throws {

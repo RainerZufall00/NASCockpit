@@ -219,14 +219,17 @@ public struct LogEntry: Identifiable, Sendable, Hashable {
     public var category: String
     public var user: String?
     public var message: String
+    /// Set when the entry stands for a task with a log of its own (`ServerBackend.taskLog`).
+    public var taskID: String?
 
-    public init(id: Int, date: Date?, level: LogLevel, category: String, user: String?, message: String) {
+    public init(id: Int, date: Date?, level: LogLevel, category: String, user: String?, message: String, taskID: String? = nil) {
         self.id = id
         self.date = date
         self.level = level
         self.category = category
         self.user = user
         self.message = message
+        self.taskID = taskID
     }
 }
 

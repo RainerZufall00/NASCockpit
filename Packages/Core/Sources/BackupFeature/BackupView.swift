@@ -481,12 +481,19 @@ struct BackupTaskDetailView: View {
                 }
                 if model.showsLogs {
                     Section {
+                        if let taskID = task.lastTaskID {
+                            NavigationLink {
+                                TaskLogView(backend: model.backend, taskID: taskID, title: task.name)
+                            } label: {
+                                Label(task.activity.isBusy ? "Log of This Run" : "Log of the Last Run", systemImage: "text.alignleft")
+                            }
+                        }
                         NavigationLink {
                             // Only Hyper Backup writes the task's name into its log; Proxmox shows the whole task list.
                             LogsView(backend: model.backend, sources: [.backup], backupTask: model.product == .hyperBackup ? task.name : nil,
                                      backupTitle: model.product.logTitle)
                         } label: {
-                            Label("Show Log", systemImage: "list.bullet.rectangle")
+                            Label(model.product == .backupServer ? "All Tasks" : "Show Log", systemImage: "list.bullet.rectangle")
                         }
                     }
                 }

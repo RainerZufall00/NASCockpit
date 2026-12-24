@@ -20,6 +20,9 @@ final class FakePBS: HTTPTransport, Sendable {
         var errors: [String: (Int, String)] = [:]
         /// Number of lines in the journal.
         var journalLines = 250
+        /// Number of lines in every task's log, and whether the task is still writing it.
+        var taskLines = 1200
+        var taskIsRunning = false
     }
 
     struct State: Sendable {
@@ -159,7 +162,16 @@ final class FakePBS: HTTPTransport, Sendable {
             return ok([["Package": "proxmox-backup-server", "Version": "3.2.8-1", "OldVersion": "3.2.7-1", "Title": "PBS"]])
         case "POST nodes/localhost/apt/update": return ok("UPID:pbs:00000001:00000002:00000003:67000000:aptupdate::root@pam:")
         case "GET nodes/localhost/apt/versions": return fixture("pbs_apt_versions")
-        case _ where call.method == "GET" && call.path.hasSuffix("/status"): return ok(["status": "stopped", "exitstatus": "OK"])
+        case _ where call.method == "GET" && call.path.hasSuffix("/status"):
+            return ok(state.config.taskIsRunning ? ["status": "running"] : ["status": "stopped", "exitstatus": "OK"])
+        case _ where call.method == "GET" && call.path.hasSuffix("/log"):
+            let start = Int(params["start"] ?? "") ?? 0, limit = Int(params["limit"] ?? "") ?? 50, count = state.config.taskLines
+            let lines = (1...count).filter { $0 >= start }.prefix(limit).map { n -> [String: Any] in
+                ["n": n, "t": "2026-12-24T02:00:00+01:00: " + (n == count ? "TASK ERROR: verification failed" : "line \(n)")]
+            }
+            return ok(lines, total: count)
+        case "GET admin/datastore/main/notes": return ok("before upgrade\nsecond line")
+        case "PUT admin/datastore/main/notes", "PUT admin/datastore/main/protected", "DELETE admin/datastore/main/snapshots": return ok(NSNull())
         case "POST access/users/anna@keycloak/token/nascockpit-ipad":
             state.config.tokenID = "anna@keycloak!nascockpit-ipad"
             return params["privsep"] == nil ? ok(["tokenid": state.config.tokenID, "value": state.config.tokenSecret]) : fail(400, "schema does not allow additional properties")

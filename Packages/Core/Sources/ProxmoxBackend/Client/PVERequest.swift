@@ -115,7 +115,7 @@ enum PVEError: Error, Equatable, Sendable {
 }
 
 /// Builds `https://<host>:<port>/api2/json/<path>` requests. Proxmox only speaks HTTPS.
-/// Reads are GET with a query string, writes carry a form body.
+/// GET and DELETE carry a query string, POST and PUT a form body.
 enum PVERequestBuilder {
     private static let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 
@@ -127,7 +127,7 @@ enum PVERequestBuilder {
 
         var request: URLRequest
         let encoded = formEncode(params)
-        if method.isWrite {
+        if method == .post || method == .put {
             request = URLRequest(url: url)
             request.httpMethod = method.rawValue
             request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
@@ -166,7 +166,7 @@ enum PVERequestBuilder {
     /// Parses parameters back out of a request (tests and fakes).
     static func parameters(of request: URLRequest) -> [String: String] {
         let query: String?
-        if request.httpMethod != "GET", let body = request.httpBody {
+        if let body = request.httpBody {
             query = String(decoding: body, as: UTF8.self)
         } else {
             query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.percentEncodedQuery }
@@ -281,10 +281,13 @@ enum PVEDecoding {
         }
     }
 
-    /// The `message` of an error response, if the body is JSON.
+    /// Why a request failed: Proxmox VE sends JSON with a `message`, the Backup Server plain text.
     static func errorMessage(_ data: Data) -> String? {
         struct Body: Decodable { let message: String? }
-        return (try? JSONDecoder().decode(Body.self, from: data))?.message?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let body = try? JSONDecoder().decode(Body.self, from: data) { return body.message?.trimmingCharacters(in: .whitespacesAndNewlines) }
+        // Anything else, such as the HTML page of a proxy in between, is not meant for the reader.
+        let text = String(decoding: data.prefix(500), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.hasPrefix("<") || text.hasPrefix("{") ? nil : text
     }
 }
 

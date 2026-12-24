@@ -244,11 +244,28 @@ struct DemoBackupServerTests {
         #expect(try await backend.backupSnapshots(of: group).first?.verification == .ok)
     }
 
+    @Test func protectedBackupsStay() async throws {
+        let group = try #require(try await backend.backupGroups(in: "main", namespace: "").first)
+        let newest = try #require(try await backend.backupSnapshots(of: group).first)
+        try await backend.setProtection(true, of: newest, in: group)
+        try await backend.setComment("keep", of: newest, in: group)
+        await #expect(throws: BackendError.operationFailed("cannot remove protected snapshot")) { try await backend.delete(newest, in: group) }
+        let changed = try #require(try await backend.backupSnapshots(of: group).first)
+        #expect(changed.isProtected && changed.comment == "keep")
+
+        try await backend.setProtection(false, of: newest, in: group)
+        try await backend.delete(newest, in: group)
+        #expect(try await backend.backupSnapshots(of: group).contains { $0.date == newest.date } == false)
+        #expect(try await backend.backupGroups(in: "main", namespace: "").first?.count == group.count - 1)
+    }
+
     @Test func jobsAndTaskList() async throws {
         let jobs = try await backend.backupTasks()
         #expect(jobs.filter(\.deletesBackups).map(\.id) == ["prune:p-1"])
         let log = try await backend.logs(LogQuery(source: .backup, limit: 10))
         #expect(log.entries.first?.message.contains("WARNINGS") == true)
+        let task = try await backend.taskLog(try #require(log.entries.first?.taskID), from: nil, limit: 500)
+        #expect(task.lines.last?.level == .warning)
         #expect(await backend.deniedActions().contains(.packageUpdate))
         #expect(try await backend.pendingRestart() == nil)
     }

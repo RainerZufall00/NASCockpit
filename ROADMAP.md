@@ -27,7 +27,8 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 - [ ] Container Manager: Details, Images laden und löschen, Netzwerke.
 - [ ] Proxmox: "Restart needed" nach einem echten Kernel-Update, auch mit einem Token, das nur Leserechte hat.
 - [ ] Proxmox Backup Server: Anmeldung (Passwort mit TOTP, API-Token, OpenID Connect), Datastores, "Verify", Jobs
-  starten und abbrechen, Protokolle. Bisher nur gegen nachgebaute Antworten getestet.
+  starten und abbrechen, Protokolle, einzelne Backups schützen, kommentieren und löschen. Bisher nur gegen
+  nachgebaute Antworten getestet.
 
 ## Hoher Nutzen
 

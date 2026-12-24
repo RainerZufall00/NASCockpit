@@ -144,6 +144,14 @@ public protocol ServerBackend: Actor {
     func backupSnapshots(of group: BackupGroup) async throws -> [BackupSnapshot]
     /// Checks one backup, or all of the group. Returns once the server accepted the request; the check runs there.
     func verify(_ group: BackupGroup, snapshot: BackupSnapshot?) async throws
+    /// Neither prune jobs nor `delete` remove a protected backup.
+    func setProtection(_ isProtected: Bool, of snapshot: BackupSnapshot, in group: BackupGroup) async throws
+    /// The whole comment; `BackupSnapshot.comment` is only its first line.
+    func comment(of snapshot: BackupSnapshot, in group: BackupGroup) async throws -> String
+    func setComment(_ comment: String, of snapshot: BackupSnapshot, in group: BackupGroup) async throws
+    func delete(_ snapshot: BackupSnapshot, in group: BackupGroup) async throws
+    /// Lines of a task's log from `line` on (the first one is 1). `nil`: the last `limit` lines.
+    func taskLog(_ id: String, from line: Int?, limit: Int) async throws -> TaskLogPage
 
     // MARK: Snapshot Replication
     /// Shared folders that support snapshots, with their snapshots.

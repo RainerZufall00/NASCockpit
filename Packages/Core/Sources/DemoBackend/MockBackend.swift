@@ -39,8 +39,8 @@ public actor MockBackend: ServerBackend {
     private var securityRuns = 0
     /// Bumped on every start / cancel so an older simulated run stops updating.
     private var backupRuns: [String: Int] = [:]
-    /// Backups verified in this session, by group.
-    private var verifiedBackups: [BackupGroup.ID: Set<Date>] = [:]
+    /// Stored backups that changed in this session, by group.
+    private var storedBackups: [BackupGroup.ID: [BackupSnapshot]] = [:]
 
     public init(spec: DemoServerSpec, latency: Duration = .milliseconds(350), startConnected: Bool = false, actionDuration: Double = 1) {
         self.spec = spec
@@ -697,24 +697,67 @@ public actor MockBackend: ServerBackend {
     public func backupGroups(in store: String, namespace: String) async throws -> [BackupGroup] {
         try requireConnection()
         try await Task.sleep(for: latency)
-        return DemoData.backupGroups().filter { $0.store == store && $0.namespace == namespace }
+        return DemoData.backupGroups().filter { $0.store == store && $0.namespace == namespace }.map { group in
+            var group = group
+            group.count = snapshots(of: group).count
+            return group
+        }
     }
 
     public func backupSnapshots(of group: BackupGroup) async throws -> [BackupSnapshot] {
         try requireConnection()
         try await Task.sleep(for: latency)
-        return DemoData.backupSnapshots(of: group).map { snapshot in
-            var snapshot = snapshot
-            if verifiedBackups[group.id]?.contains(snapshot.date) == true { snapshot.verification = .ok }
-            return snapshot
-        }
+        return snapshots(of: group)
+    }
+
+    private func snapshots(of group: BackupGroup) -> [BackupSnapshot] {
+        storedBackups[group.id] ?? DemoData.backupSnapshots(of: group)
+    }
+
+    private func change(_ snapshot: BackupSnapshot?, in group: BackupGroup, _ change: (inout BackupSnapshot) -> Void) {
+        var list = snapshots(of: group)
+        for index in list.indices where snapshot == nil || list[index].date == snapshot?.date { change(&list[index]) }
+        storedBackups[group.id] = list
     }
 
     public func verify(_ group: BackupGroup, snapshot: BackupSnapshot?) async throws {
         try requireConnection()
         try await simulate(seconds: 1.5)
-        let dates = snapshot.map { [$0.date] } ?? DemoData.backupSnapshots(of: group).map(\.date)
-        verifiedBackups[group.id, default: []].formUnion(dates)
+        change(snapshot, in: group) { $0.verification = .ok }
+    }
+
+    public func setProtection(_ isProtected: Bool, of snapshot: BackupSnapshot, in group: BackupGroup) async throws {
+        try requireConnection()
+        change(snapshot, in: group) { $0.isProtected = isProtected }
+    }
+
+    public func comment(of snapshot: BackupSnapshot, in group: BackupGroup) async throws -> String {
+        try requireConnection()
+        return snapshots(of: group).first { $0.date == snapshot.date }?.comment ?? ""
+    }
+
+    public func setComment(_ comment: String, of snapshot: BackupSnapshot, in group: BackupGroup) async throws {
+        try requireConnection()
+        change(snapshot, in: group) { $0.comment = comment.isEmpty ? nil : comment }
+    }
+
+    public func delete(_ snapshot: BackupSnapshot, in group: BackupGroup) async throws {
+        try requireConnection()
+        try await simulate(seconds: 1)
+        let list = snapshots(of: group)
+        guard list.first(where: { $0.date == snapshot.date })?.isProtected != true else {
+            throw BackendError.operationFailed("cannot remove protected snapshot")
+        }
+        storedBackups[group.id] = list.filter { $0.date != snapshot.date }
+    }
+
+    public func taskLog(_ id: String, from line: Int?, limit: Int) async throws -> TaskLogPage {
+        try requireConnection()
+        try await Task.sleep(for: latency)
+        let task = backups.first { $0.lastTaskID == id }
+        let lines = DemoData.taskLog(warnings: task?.lastResult == .partial, endedAt: task?.lastBackup ?? .now)
+        let start = line ?? max(1, lines.count - limit + 1)
+        return TaskLogPage(lines: Array(lines.dropFirst(start - 1).prefix(limit)), total: lines.count, isRunning: false)
     }
 
     // MARK: Snapshot Replication
@@ -884,7 +927,8 @@ public actor MockBackend: ServerBackend {
             case .cancelled: " · task aborted"
             }
             return LogEntry(id: index, date: run.date, level: run.result == .failed ? .error : suffix.isEmpty ? .info : .warning,
-                            category: run.task.id.split(separator: ":").first.map(String.init) ?? "", user: "root@pam", message: run.task.name + suffix)
+                            category: run.task.id.split(separator: ":").first.map(String.init) ?? "", user: "root@pam", message: run.task.name + suffix,
+                            taskID: run.task.lastBackup == run.date ? run.task.lastTaskID : "demo")
         }
     }
 

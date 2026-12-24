@@ -49,6 +49,8 @@ public struct BackupTask: Identifiable, Sendable, Hashable {
     public var targetOnline: Bool?
     /// A run removes old backups by rule (prune jobs of the Backup Server).
     public var deletesBackups: Bool
+    /// The running or last run, for `ServerBackend.taskLog` (Backup Server).
+    public var lastTaskID: String?
 
     public init(
         id: String,
@@ -59,7 +61,8 @@ public struct BackupTask: Identifiable, Sendable, Hashable {
         lastBackup: Date? = nil,
         nextBackup: Date? = nil,
         targetOnline: Bool? = nil,
-        deletesBackups: Bool = false
+        deletesBackups: Bool = false,
+        lastTaskID: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -70,6 +73,7 @@ public struct BackupTask: Identifiable, Sendable, Hashable {
         self.nextBackup = nextBackup
         self.targetOnline = targetOnline
         self.deletesBackups = deletesBackups
+        self.lastTaskID = lastTaskID
     }
 
     public var isTargetOffline: Bool { targetOnline == false }

@@ -110,4 +110,9 @@ extension ServerBackend {
     public func backupGroups(in store: String, namespace: String) async throws -> [BackupGroup] { throw BackendError.notSupported }
     public func backupSnapshots(of group: BackupGroup) async throws -> [BackupSnapshot] { throw BackendError.notSupported }
     public func verify(_ group: BackupGroup, snapshot: BackupSnapshot?) async throws { throw BackendError.notSupported }
+    public func setProtection(_ isProtected: Bool, of snapshot: BackupSnapshot, in group: BackupGroup) async throws { throw BackendError.notSupported }
+    public func comment(of snapshot: BackupSnapshot, in group: BackupGroup) async throws -> String { throw BackendError.notSupported }
+    public func setComment(_ comment: String, of snapshot: BackupSnapshot, in group: BackupGroup) async throws { throw BackendError.notSupported }
+    public func delete(_ snapshot: BackupSnapshot, in group: BackupGroup) async throws { throw BackendError.notSupported }
+    public func taskLog(_ id: String, from line: Int?, limit: Int) async throws -> TaskLogPage { throw BackendError.notSupported }
 }

@@ -60,8 +60,9 @@ written down instead of hidden.
 **Proxmox Backup Server**
 
 - Datastores with usage, deduplication and the estimated date when they are full
-- Stored backups per VM, container and host with their verification state, *Verify* for one backup or all of a guest
-- Verify, prune, sync and garbage collection jobs: last result, next run, *Run Now*
+- Stored backups per VM, container and host with their verification state, *Verify* for one backup or all of a guest;
+  protect, comment on and delete single backups
+- Verify, prune, sync and garbage collection jobs: last result, next run, *Run Now*, full task logs
 - Host updates, *Restart needed* after a kernel update, journal, sign-in and task logs
 
 ## 🔒 Security

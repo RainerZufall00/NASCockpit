@@ -107,11 +107,11 @@ enum PBSMapping {
 
     // MARK: Jobs
 
-    /// `collecting`: datastores whose garbage collection is running; that job does not say so itself.
-    static func task(_ kind: PBSJobKind, _ job: PBSJobDTO, collecting: Set<String>) -> BackupTask? {
+    /// `collecting`: datastores whose garbage collection is running, with its task; that job does not say so itself.
+    static func task(_ kind: PBSJobKind, _ job: PBSJobDTO, collecting: [String: String]) -> BackupTask? {
         guard let store = job.store, let name = kind == .gc ? store : job.id else { return nil }
         let place = text(job.namespace).map { "\(store)/\($0)" } ?? store
-        let isRunning = kind == .gc ? collecting.contains(store) : job.lastUPID != nil && job.lastState == nil
+        let isRunning = kind == .gc ? collecting[store] != nil : job.lastUPID != nil && job.lastState == nil
         let isDisabled = job.disable ?? false
         return BackupTask(
             id: PBSJobID(kind: kind, name: name).value,
@@ -121,7 +121,8 @@ enum PBSMapping {
             lastResult: job.lastState.map(result),
             lastBackup: date(job.lastEnd),
             nextBackup: isDisabled ? nil : date(job.nextRun),
-            deletesBackups: kind == .prune
+            deletesBackups: kind == .prune,
+            lastTaskID: kind == .gc ? collecting[store] ?? job.upid : job.lastUPID
         )
     }
 
@@ -172,7 +173,7 @@ enum PBSMapping {
             if let start = task.start, let end = task.end, end > start {
                 message += " · " + Duration.seconds(end - start).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
             }
-            return LogEntry(id: query.offset + index, date: date(task.start), level: level, category: type, user: task.user, message: message)
+            return LogEntry(id: query.offset + index, date: date(task.start), level: level, category: type, user: task.user, message: message, taskID: task.upid)
         }
         let next = query.offset + tasks.count
         return LogPage(entries: entries.filter { query.matches($0) && PVEMapping.matchesKeyword($0, query.keyword) }, total: next, nextOffset: tasks.count < query.limit ? nil : next)

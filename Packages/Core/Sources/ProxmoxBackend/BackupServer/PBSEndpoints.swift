@@ -42,6 +42,11 @@ enum PBSEndpoints {
         PVEEndpoint(.get, "\(host)/tasks", params: ["running": "1", "typefilter": "garbage_collection"])
     }
 
+    /// `start` counts from 1. The answer's `total` is the length of the whole log.
+    static func taskLog(_ upid: String, start: Int, limit: Int) -> PVEEndpoint<[SyslogLineDTO]> {
+        PVEEndpoint(.get, "\(host)/tasks/\(PVEEndpoints.escape(upid))/log", params: ["start": String(start), "limit": String(limit)], timeout: 30)
+    }
+
     // MARK: Datastores
 
     static var usage: PVEEndpoint<[PBSUsageDTO]> { PVEEndpoint(.get, "status/datastore-usage", timeout: 20) }
@@ -62,15 +67,31 @@ enum PBSEndpoints {
 
     /// One backup: always checked. A group: like the web interface, only backups without a check in the last 30 days.
     static func verify(_ group: BackupGroup, snapshot: BackupSnapshot?) -> PVEEndpoint<PVEUPID> {
-        var params = scope(group)
-        if let snapshot {
-            params["backup-time"] = String(Int(snapshot.date.timeIntervalSince1970))
+        var params = scope(group, snapshot)
+        if snapshot != nil {
             params["ignore-verified"] = "0"
         } else {
             params["ignore-verified"] = "1"
             params["outdated-after"] = "30"
         }
         return PVEEndpoint(.post, "\(datastore(group.store))/verify", params: params, timeout: 30)
+    }
+
+    static func setProtection(_ isProtected: Bool, _ group: BackupGroup, _ snapshot: BackupSnapshot) -> PVEEndpoint<PVEEmpty> {
+        PVEEndpoint(.put, "\(datastore(group.store))/protected", params: scope(group, snapshot).merging(["protected": isProtected ? "1" : "0"]) { $1 }, timeout: 30)
+    }
+
+    static func notes(_ group: BackupGroup, _ snapshot: BackupSnapshot) -> PVEEndpoint<String> {
+        PVEEndpoint(.get, "\(datastore(group.store))/notes", params: scope(group, snapshot))
+    }
+
+    static func setNotes(_ notes: String, _ group: BackupGroup, _ snapshot: BackupSnapshot) -> PVEEndpoint<PVEEmpty> {
+        PVEEndpoint(.put, "\(datastore(group.store))/notes", params: scope(group, snapshot).merging(["notes": notes]) { $1 }, timeout: 30)
+    }
+
+    /// Always with all four parts of the key; DELETE on `groups` would remove every backup of the group.
+    static func delete(_ group: BackupGroup, _ snapshot: BackupSnapshot) -> PVEEndpoint<PVEEmpty> {
+        PVEEndpoint(.delete, "\(datastore(group.store))/snapshots", params: scope(group, snapshot), timeout: 60)
     }
 
     private static func datastore(_ name: String) -> String { "admin/datastore/\(PVEEndpoints.escape(name))" }
@@ -81,6 +102,11 @@ enum PBSEndpoints {
 
     private static func scope(_ group: BackupGroup) -> [String: String] {
         scope(group.namespace).merging(["backup-type": group.kind.rawValue, "backup-id": group.backupID]) { $1 }
+    }
+
+    private static func scope(_ group: BackupGroup, _ snapshot: BackupSnapshot?) -> [String: String] {
+        guard let snapshot else { return scope(group) }
+        return scope(group).merging(["backup-time": String(Int(snapshot.date.timeIntervalSince1970))]) { $1 }
     }
 
     // MARK: Jobs

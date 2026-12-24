@@ -52,7 +52,7 @@ public final class LogsViewModel {
     public private(set) var error: BackendError?
     public private(set) var hasLoadedOnce = false
 
-    @ObservationIgnored private let backend: any ServerBackend
+    @ObservationIgnored let backend: any ServerBackend
     @ObservationIgnored private var nextOffset: Int? = 0
     @ObservationIgnored private var generation = 0
     private let pageSize = 100
@@ -150,7 +150,7 @@ public struct LogsView: View {
     public var body: some View {
         List {
             ForEach(model.entries) { entry in
-                LogRow(entry: entry)
+                row(entry)
                     .onAppear {
                         if entry.id == model.entries.last?.id {
                             Task { await model.loadMore() }
@@ -224,6 +224,20 @@ public struct LogsView: View {
             await model.reload()
         }
     }
+
+    @ViewBuilder
+    private func row(_ entry: LogEntry) -> some View {
+        if let taskID = entry.taskID {
+            NavigationLink {
+                TaskLogView(backend: model.backend, taskID: taskID, title: entry.message)
+            } label: {
+                LogRow(entry: entry)
+            }
+        } else {
+            // Not on links, where it would compete with the tap.
+            LogRow(entry: entry).textSelection(.enabled)
+        }
+    }
 }
 
 extension LogSource {
@@ -260,7 +274,6 @@ struct LogRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.message)
                     .font(.callout)
-                    .textSelection(.enabled)
                 HStack(spacing: 6) {
                     if let date = entry.date {
                         Text(date, format: .dateTime.day().month().hour().minute().second())

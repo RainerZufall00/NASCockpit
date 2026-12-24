@@ -30,6 +30,7 @@ public final class OperationCenter {
         case imageDelete(String)
         /// `target`: ID of the backup group, plus the time for a single backup.
         case verifyBackup(target: String)
+        case deleteBackup(target: String)
 
         /// Stopping an upload leaves nothing half done on the NAS; everything else runs to its end.
         public var isCancellable: Bool {
