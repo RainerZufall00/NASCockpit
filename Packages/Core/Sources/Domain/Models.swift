@@ -17,6 +17,8 @@ public enum Capability: String, Codable, Sendable, CaseIterable {
     case taskScheduler
     case certificates
     case ups
+    /// Datastores with their backups (Proxmox Backup Server).
+    case datastores
 }
 
 public enum ConnectionState: Sendable, Hashable {

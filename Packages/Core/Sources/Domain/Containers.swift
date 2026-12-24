@@ -227,6 +227,8 @@ public enum WriteAction: String, Sendable, Hashable, CaseIterable {
     case runTask
     /// Download and delete container images.
     case imageControl
+    /// Check stored backups (Proxmox Backup Server).
+    case verifyBackups
 }
 
 /// Progress 0…1, or `nil` when the step has no measurable progress.

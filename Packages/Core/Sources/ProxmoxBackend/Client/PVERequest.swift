@@ -5,14 +5,38 @@ import Networking
 /// How a request proves who it is.
 enum PVEAuth: Sendable, Equatable {
     /// Ticket from `/access/ticket` (password or OpenID). Valid for two hours; the connection renews it.
-    case ticket(String, csrf: String, issued: Date)
-    /// `user@realm!name=secret`. Never expires, no CSRF token needed.
-    case token(String)
+    /// `cookie` is the "name=value" pair that carries it.
+    case ticket(String, csrf: String, issued: Date, cookie: String)
+    /// The complete `Authorization` value. Tokens never expire and need no CSRF token.
+    case token(authorization: String)
 
     var isTicket: Bool {
         if case .ticket = self { return true }
         return false
     }
+}
+
+/// The two products share the sign-in, but not the names in it.
+enum PVEProduct: Sendable {
+    case virtualEnvironment, backupServer
+
+    init(_ backend: BackendKind) {
+        self = backend == .proxmoxBackup ? .backupServer : .virtualEnvironment
+    }
+
+    private var prefix: String { self == .backupServer ? "PBS" : "PVE" }
+
+    func ticketCookie(_ ticket: String) -> String {
+        // The Backup Server decodes the cookie, and its tickets contain "+" and "=".
+        "\(prefix)AuthCookie=\(self == .backupServer ? PVERequestBuilder.escape(ticket) : ticket)"
+    }
+
+    func tokenAuth(id: String, secret: String) -> PVEAuth {
+        .token(authorization: "\(prefix)APIToken=\(id)\(self == .backupServer ? ":" : "=")\(secret)")
+    }
+
+    /// Half a ticket: the password was right, the code from the authenticator app is still missing.
+    func isTwoFactorChallenge(_ ticket: String) -> Bool { ticket.hasPrefix("\(prefix):!tfa!") }
 }
 
 enum PVEMethod: String, Sendable {
@@ -117,12 +141,14 @@ enum PVERequestBuilder {
         }
         request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        // The ticket is set here; a cookie the server set earlier must not get in the way.
+        request.httpShouldHandleCookies = false
         switch auth {
-        case .ticket(let ticket, let csrf, _):
-            request.setValue("PVEAuthCookie=\(ticket)", forHTTPHeaderField: "Cookie")
+        case .ticket(_, let csrf, _, let cookie):
+            request.setValue(cookie, forHTTPHeaderField: "Cookie")
             if method.isWrite { request.setValue(csrf, forHTTPHeaderField: "CSRFPreventionToken") }
-        case .token(let token):
-            request.setValue("PVEAPIToken=\(token)", forHTTPHeaderField: "Authorization")
+        case .token(let authorization):
+            request.setValue(authorization, forHTTPHeaderField: "Authorization")
         case nil:
             break
         }

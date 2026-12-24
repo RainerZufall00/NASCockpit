@@ -23,7 +23,7 @@ enum SidebarItem: Hashable {
 }
 
 enum ServerSection: String, CaseIterable, Identifiable, Hashable {
-    case dashboard, virtualMachines, packages, containers, files, backup, snapshots, security, logs, controlPanel
+    case dashboard, virtualMachines, datastores, packages, containers, files, backup, snapshots, security, logs, controlPanel
 
     var id: Self { self }
 
@@ -31,14 +31,20 @@ enum ServerSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .dashboard: "Dashboard"
         case .virtualMachines: kind == .proxmox ? "VMs & Containers" : "Virtual Machines"
+        case .datastores: "Datastores"
         case .packages: "Packages"
         case .containers: "Containers"
         case .files: "File Station"
-        case .backup: kind == .proxmox ? "Backups" : "Hyper Backup"
+        case .backup:
+            switch kind {
+            case .synology: "Hyper Backup"
+            case .proxmox: "Backups"
+            case .proxmoxBackup: "Jobs"
+            }
         case .snapshots: "Snapshot Replication"
         case .security: "Security Advisor"
         case .logs: "Logs"
-        case .controlPanel: kind == .proxmox ? "Host" : "Control Panel"
+        case .controlPanel: kind.isProxmox ? "Host" : "Control Panel"
         }
     }
 
@@ -46,6 +52,7 @@ enum ServerSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .dashboard: "gauge.with.dots.needle.33percent"
         case .virtualMachines: "desktopcomputer"
+        case .datastores: "cylinder.split.1x2"
         case .packages: "shippingbox"
         case .containers: "square.stack.3d.up"
         case .files: "folder"
@@ -62,6 +69,7 @@ enum ServerSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .dashboard: "gauge.with.dots.needle.67percent"
         case .virtualMachines: "desktopcomputer"
+        case .datastores: "cylinder.split.1x2.fill"
         case .packages: "shippingbox.fill"
         case .containers: "square.stack.3d.up.fill"
         case .files: "folder.fill"
@@ -77,6 +85,7 @@ enum ServerSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .dashboard: .blue
         case .virtualMachines: .purple
+        case .datastores: .teal
         case .packages: .orange
         case .containers: .purple
         case .files: .cyan
@@ -92,14 +101,20 @@ enum ServerSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .dashboard: "Live load, storage and drives"
         case .virtualMachines: kind == .proxmox ? "VMs and containers: start, stop, reboot" : "Virtual Machine Manager: start, stop, reboot"
+        case .datastores: "Space, stored backups, verify"
         case .packages: "Update, start and stop"
         case .containers: "Containers, projects and images"
         case .files: "Browse, open, upload and organise"
-        case .backup: kind == .proxmox ? "Backup jobs, last runs, back up now" : "Backup tasks, back up now"
+        case .backup:
+            switch kind {
+            case .synology: "Backup tasks, back up now"
+            case .proxmox: "Backup jobs, last runs, back up now"
+            case .proxmoxBackup: "Verify, prune, sync, garbage collection"
+            }
         case .snapshots: "Snapshots and replication"
         case .security: "Results of the last scan"
-        case .logs: kind == .proxmox ? "Journal and sign-ins" : "System and connection logs"
-        case .controlPanel: kind == .proxmox ? "Restart and shut down" : "Updates, accounts, security, tasks, power"
+        case .logs: kind.isProxmox ? "Journal, sign-ins and tasks" : "System and connection logs"
+        case .controlPanel: kind.isProxmox ? "Restart and shut down" : "Updates, accounts, security, tasks, power"
         }
     }
 
@@ -107,6 +122,7 @@ enum ServerSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .dashboard: .dashboard
         case .virtualMachines: .vms
+        case .datastores: .datastores
         case .packages: .packages
         case .containers: .containers
         case .files: .files
@@ -345,13 +361,14 @@ struct MainSplitView: View {
                     case .dashboard: DashboardView(backend: backend, serverName: profile.name)
                     case .virtualMachines: GuestsView(backend: backend, serverName: profile.name, title: section.title(for: profile.backend),
                                                                   shellHost: profile.backend == .proxmox ? profile.shellHost : nil)
+                    case .datastores: DatastoresView(backend: backend, serverName: profile.name)
                     case .packages: PackagesView(backend: backend, serverName: profile.name)
                     case .containers: ContainersView(backend: backend, serverName: profile.name)
                     case .files: FileBrowserView(backend: backend, serverName: profile.name)
                     case .backup:
                         BackupView(backend: backend, serverName: profile.name,
                                    showsLogs: manager.runtime[id]?.capabilities.contains(.backupLogs) ?? false,
-                                   product: profile.backend == .proxmox ? .proxmox : .hyperBackup)
+                                   product: backupProduct(profile.backend))
                     case .snapshots:
                         SnapshotsView(backend: backend, serverName: profile.name, capabilities: manager.runtime[id]?.capabilities ?? [])
                     case .security:
@@ -359,7 +376,7 @@ struct MainSplitView: View {
                     case .logs:
                         LogsView(backend: backend, sources: (manager.runtime[id]?.capabilities.contains(.backupLogs) ?? false)
                                  ? [.system, .connection, .backup] : [.system, .connection],
-                                 backupTitle: profile.backend == .proxmox ? "Backup tasks" : "Hyper Backup")
+                                 backupTitle: logTitle(profile.backend))
                     case .controlPanel:
                         ControlPanelView(backend: backend, serverName: profile.name, capabilities: manager.runtime[id]?.capabilities ?? [])
                     }
@@ -369,6 +386,22 @@ struct MainSplitView: View {
         } else {
             ContentUnavailableView("Select a NAS", systemImage: "externaldrive", description: Text("Choose a NAS and an area to see details."))
         }
+    }
+}
+
+private func backupProduct(_ kind: BackendKind) -> BackupProduct {
+    switch kind {
+    case .synology: .hyperBackup
+    case .proxmox: .proxmox
+    case .proxmoxBackup: .backupServer
+    }
+}
+
+private func logTitle(_ kind: BackendKind) -> LocalizedStringKey {
+    switch kind {
+    case .synology: "Hyper Backup"
+    case .proxmox: "Backup tasks"
+    case .proxmoxBackup: "Tasks"
     }
 }
 
@@ -401,7 +434,7 @@ struct ServerSectionsView: View {
                         }
                     }
                 }
-                if profile.backend == .proxmox, let host = shellHost {
+                if profile.backend.isProxmox, let host = shellHost {
                     Section {
                         Button {
                             if let url = SSHLink.url(host: host) { openURL(url) }

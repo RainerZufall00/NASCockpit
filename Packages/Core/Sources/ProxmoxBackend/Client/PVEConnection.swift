@@ -2,7 +2,7 @@ import Foundation
 import Domain
 import Networking
 
-/// Runtime connection to one Proxmox VE host: address, ticket or token, the node that answers, state.
+/// Runtime connection to one Proxmox VE host or Backup Server: address, ticket or token, the node that answers, state.
 /// Isolated per host – a failing host only affects its own tile.
 actor PVEConnection {
     static let probeTimeout: TimeInterval = 3
@@ -21,6 +21,7 @@ actor PVEConnection {
     }
 
     private(set) var profile: ServerProfile
+    private let product: PVEProduct
     private let transport: any HTTPTransport
     private let credentials: any CredentialProvider
     private let deviceName: String
@@ -58,6 +59,7 @@ actor PVEConnection {
         policy: Policy = .standard
     ) {
         self.profile = profile
+        product = PVEProduct(profile.backend)
         self.transport = transport
         self.credentials = credentials
         self.deviceName = deviceName
@@ -143,7 +145,7 @@ actor PVEConnection {
             try await awaitRecovery()
             if isRebooting { throw PVEError.notConnected }
             guard let usedAuth = auth else { throw PVEError.notConnected }
-            if case .ticket(_, _, let issued) = usedAuth, Date.now.timeIntervalSince(issued) > Self.ticketRenewalAge {
+            if case .ticket(_, _, let issued, _) = usedAuth, Date.now.timeIntervalSince(issued) > Self.ticketRenewalAge {
                 // Best effort; an expired ticket is caught by the 401 path below.
                 try? await renewTicket()
             }
@@ -183,7 +185,8 @@ actor PVEConnection {
     /// Polls a task until Proxmox reports it as stopped. Throws `taskFailed` with the exit status.
     func waitForTask(_ upid: PVEUPID, progress: @escaping ProgressHandler) async throws {
         let node: String
-        if let upidNode = upid.node { node = upidNode } else { node = try self.node() }
+        // The Backup Server names its host in the UPID, but its API only knows "localhost".
+        if product == .virtualEnvironment, let upidNode = upid.node { node = upidNode } else { node = try self.node() }
         let clock = ContinuousClock()
         let start = clock.now
         while clock.now - start < policy.taskDeadline {
@@ -247,8 +250,24 @@ actor PVEConnection {
     /// ID (`user@realm!name`) and the secret, which Proxmox shows exactly once.
     func createAPIToken(name: String) async throws -> (tokenID: String, secret: String) {
         let comment = "NAS Cockpit (\(deviceName))"
+        if product == .backupServer { return try await createBackupServerToken(name: name, comment: comment) }
         let created = try await call(PVEEndpoints.Access.createToken(user: signedInUser, name: name, comment: comment))
         guard let id = created.fullTokenID, let secret = created.value else { throw PVEError.invalidResponse }
+        return (id, secret)
+    }
+
+    /// A new token of the Backup Server may do nothing until it gets a role. "Admin" on "/" means everything its
+    /// owner may do: a token never has more rights than its user.
+    private func createBackupServerToken(name: String, comment: String) async throws -> (tokenID: String, secret: String) {
+        let created = try await call(PBSEndpoints.createToken(user: signedInUser, name: name, comment: comment))
+        guard let id = created.tokenID, let secret = created.value else { throw PVEError.invalidResponse }
+        do {
+            _ = try await call(PBSEndpoints.grantAdmin(tokenID: id))
+        } catch {
+            // Without a role the token is useless; do not leave it behind.
+            _ = try? await call(PBSEndpoints.deleteToken(user: signedInUser, name: name))
+            throw error
+        }
         return (id, secret)
     }
 
@@ -283,10 +302,8 @@ actor PVEConnection {
     }
 
     private func renewTicket() async throws {
-        guard case .ticket(let ticket, _, _) = auth else { return }
-        let response = try await perform(PVEEndpoints.Access.renew(username: signedInUser, ticket: ticket), auth: nil, isLogin: true)
-        guard let newTicket = response.ticket, let csrf = response.csrf else { throw PVEError.invalidResponse }
-        auth = .ticket(newTicket, csrf: csrf, issued: .now)
+        guard case .ticket(let ticket, _, _, _) = auth else { return }
+        try adopt(try await signIn(PVEEndpoints.Access.renew(username: signedInUser, ticket: ticket)))
     }
 
     private func reselectAddress() async throws {
@@ -385,10 +402,11 @@ actor PVEConnection {
         return stored
     }
 
-    /// `Authorization: PVEAPIToken=user@realm!name=secret`, verified with a cheap read.
+    /// `Authorization: PVEAPIToken=user@realm!name=secret` (Backup Server: `PBSAPIToken=user@realm!name:secret`),
+    /// verified with a cheap read.
     private func loginWithToken() async throws {
         let stored = try await storedCredentials()
-        let token = PVEAuth.token("\(profile.username)=\(stored.password)")
+        let token = product.tokenAuth(id: profile.username, secret: stored.password)
         do {
             _ = try await perform(PVEEndpoints.version, auth: token, isLogin: false)
         } catch PVEError.sessionExpired {
@@ -407,14 +425,14 @@ actor PVEConnection {
         var usedOTP = false
         if let otp, let challenge = pendingTFAChallenge {
             do {
-                response = try await perform(PVEEndpoints.Access.loginTFA(username: profile.username, challenge: challenge, code: otp), auth: nil, isLogin: true)
+                response = try await signIn(PVEEndpoints.Access.loginTFA(username: profile.username, challenge: challenge, code: otp))
             } catch PVEError.auth(.invalidCredentials) {
                 throw PVEError.auth(.otpInvalid)
             }
             usedOTP = true
         } else {
-            response = try await perform(PVEEndpoints.Access.login(username: profile.username, password: stored.password), auth: nil, isLogin: true)
-            if response.needTFA?.boolValue == true, let challenge = response.ticket {
+            response = try await signIn(PVEEndpoints.Access.login(username: profile.username, password: stored.password))
+            if let challenge = response.ticket, response.needTFA?.boolValue == true || product.isTwoFactorChallenge(challenge) {
                 pendingTFAChallenge = challenge
                 throw PVEError.auth(.otpRequired)
             }
@@ -439,17 +457,20 @@ actor PVEConnection {
         guard let code = items.first(where: { $0.name == "code" })?.value, let state = items.first(where: { $0.name == "state" })?.value else {
             throw PVEError.auth(.operationFailed(String(localized: "The identity provider did not return an authorization code.")))
         }
-        let response = try await perform(PVEEndpoints.Access.openIDLogin(code: code, state: state, redirectURL: OpenIDRedirect.url), auth: nil, isLogin: true)
-        try adopt(response)
+        try adopt(try await signIn(PVEEndpoints.Access.openIDLogin(code: code, state: state, redirectURL: OpenIDRedirect.url)))
     }
 
     private func adopt(_ response: TicketDTO) throws {
         guard let ticket = response.ticket, let csrf = response.csrf else { throw PVEError.invalidResponse }
-        auth = .ticket(ticket, csrf: csrf, issued: .now)
+        auth = .ticket(ticket, csrf: csrf, issued: .now, cookie: response.cookie ?? product.ticketCookie(ticket))
         if let username = response.username, !username.isEmpty { signedInUser = username }
     }
 
     private func resolveLocalNode() async {
+        if product == .backupServer {
+            localNode = "localhost"
+            return
+        }
         if let status = try? await call(PVEEndpoints.Cluster.status),
            let local = status.first(where: { $0.type == "node" && ($0.local?.boolValue ?? false) })?.name {
             localNode = local
@@ -468,6 +489,21 @@ actor PVEConnection {
     }
 
     private func performWithTotal<R: Decodable & Sendable>(_ endpoint: PVEEndpoint<R>, auth: PVEAuth?, isLogin: Bool) async throws -> (value: R, total: Int?) {
+        try PVEDecoding.decode(try await send(endpoint, auth: auth, isLogin: isLogin).body, as: R.self)
+    }
+
+    /// The Backup Server may put the ticket into a cookie that only the browser is meant to see, instead of the body.
+    private func signIn(_ endpoint: PVEEndpoint<TicketDTO>) async throws -> TicketDTO {
+        let response = try await send(endpoint, auth: nil, isLogin: true)
+        var ticket = try PVEDecoding.decode(response.body, as: TicketDTO.self).value
+        if ticket.ticket == nil, let cookie = response.cookies.first(where: { $0.key.hasSuffix("AuthCookie") }) {
+            ticket.ticket = cookie.value.removingPercentEncoding ?? cookie.value
+            ticket.cookie = "\(cookie.key)=\(cookie.value)"
+        }
+        return ticket
+    }
+
+    private func send<R: Decodable & Sendable>(_ endpoint: PVEEndpoint<R>, auth: PVEAuth?, isLogin: Bool) async throws -> HTTPResponse {
         guard let address = activeAddress else { throw PVEError.notConnected }
         let request = try PVERequestBuilder.request(
             address: address, method: endpoint.method, path: endpoint.path, params: endpoint.params, auth: auth, timeout: endpoint.timeout
@@ -488,6 +524,6 @@ actor PVEConnection {
             default: throw PVEError.http(status: response.status, message: message)
             }
         }
-        return try PVEDecoding.decode(response.body, as: R.self)
+        return response
     }
 }

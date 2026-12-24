@@ -1,0 +1,8 @@
+{"data":[
+ {"store":"usb-offsite","mount-status":"notmounted"},
+ {"store":"main","total":8000000000000,"used":2000000000000,"avail":6000000000000,"mount-status":"nonremovable","history":[0.2,null,0.25],"history-start":1760000000,"history-delta":86400,"estimated-full-date":4102444800,
+  "gc-status":{"upid":"UPID:pbs:000002A1:000004D2:00000003:67010000:garbage_collection:main:root@pam:","index-file-count":120,"index-data-bytes":25000000000000,"disk-bytes":2000000000000,"disk-chunks":900000,"removed-bytes":0,"removed-chunks":0,"pending-bytes":0,"pending-chunks":0,"removed-bad":0,"still-bad":0}},
+ {"store":"archive","total":1000000000000,"used":500000000000,"avail":500000000000,"estimated-full-date":1500000000},
+ {"store":"broken","error":"unable to open chunk store 'broken'"},
+ {"store":"paused","error":"datastore 'paused' is in offline maintenance mode"}
+]}

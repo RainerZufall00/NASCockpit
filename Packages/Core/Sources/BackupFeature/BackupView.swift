@@ -29,7 +29,7 @@ extension BackupDestination {
 
 extension BackupTask {
     /// Short status for chips: what is happening now, else how the last run ended.
-    var statusTitle: String {
+    func statusTitle(for product: BackupProduct) -> String {
         switch activity {
         case .running(let progress):
             progress.map { String(localized: "Running \(Int(($0 * 100).rounded())) %") } ?? String(localized: "Running")
@@ -40,7 +40,7 @@ extension BackupTask {
         case .idle:
             switch lastResult {
             case .success: String(localized: "Successful")
-            case .partial: String(localized: "Partial")
+            case .partial: product == .backupServer ? String(localized: "Warnings") : String(localized: "Partial")
             case .failed: String(localized: "Failed")
             case .cancelled: String(localized: "Cancelled")
             case nil: lastBackup == nil ? String(localized: "Never run") : String(localized: "Unknown")
@@ -75,11 +75,14 @@ public enum BackupProduct: Sendable {
     case hyperBackup
     /// Proxmox vzdump jobs (Datacenter → Backup).
     case proxmox
+    /// Verify, prune, sync and garbage collection jobs of Proxmox Backup Server.
+    case backupServer
 
     var title: LocalizedStringKey {
         switch self {
         case .hyperBackup: "Hyper Backup"
         case .proxmox: "Backups"
+        case .backupServer: "Jobs"
         }
     }
 
@@ -87,6 +90,7 @@ public enum BackupProduct: Sendable {
         switch self {
         case .hyperBackup: "Hyper Backup unavailable"
         case .proxmox: "Backups unavailable"
+        case .backupServer: "Jobs unavailable"
         }
     }
 
@@ -94,6 +98,7 @@ public enum BackupProduct: Sendable {
         switch self {
         case .hyperBackup: "Create backup tasks in Hyper Backup on the NAS."
         case .proxmox: "Create backup jobs under Datacenter → Backup on the host."
+        case .backupServer: "Create verify, prune and sync jobs for each datastore in the web interface."
         }
     }
 
@@ -101,13 +106,14 @@ public enum BackupProduct: Sendable {
         switch self {
         case .hyperBackup: "Backups run on the NAS. The app only starts or cancels them; you can close it in the meantime."
         case .proxmox: "Backups run on the host. The app only starts or cancels them; you can close it in the meantime. The last result comes from the host's task history."
+        case .backupServer: "Jobs run on the server. The app only starts or cancels them; you can close it in the meantime."
         }
     }
 
     var startHint: LocalizedStringKey {
         switch self {
         case .hyperBackup: "Hyper Backup starts the task right away, outside its schedule."
-        case .proxmox: "The job runs right away with its own settings, outside its schedule."
+        case .proxmox, .backupServer: "The job runs right away with its own settings, outside its schedule."
         }
     }
 
@@ -115,6 +121,44 @@ public enum BackupProduct: Sendable {
         switch self {
         case .hyperBackup: String(localized: "Hyper Backup on “\(serverName)” starts “\(task.name)” to \(task.destination.title).")
         case .proxmox: String(localized: "“\(serverName)” backs up “\(task.name)” to \(task.destination.title) now.")
+        case .backupServer where task.deletesBackups:
+            String(localized: "“\(serverName)” deletes the backups in \(task.destination.title) that the rules of “\(task.name)” no longer keep.")
+        case .backupServer: String(localized: "“\(serverName)” runs “\(task.name)” now.")
+        }
+    }
+
+    // MARK: Words that depend on whether it is a backup or any other job
+
+    private var runsBackups: Bool { self != .backupServer }
+
+    var startButton: LocalizedStringKey { runsBackups ? "Back Up Now" : "Run Now" }
+    var cancelButton: LocalizedStringKey { runsBackups ? "Cancel Backup" : "Cancel Job" }
+    var emptyTitle: LocalizedStringKey { runsBackups ? "No backup tasks" : "No jobs" }
+    var destinationLabel: LocalizedStringKey { runsBackups ? "Destination" : "Datastore" }
+    var lastLabel: LocalizedStringKey { runsBackups ? "Last backup" : "Last run" }
+    var nextLabel: LocalizedStringKey { runsBackups ? "Next backup" : "Next run" }
+
+    var cancelHint: LocalizedStringKey {
+        runsBackups ? "Cancelling keeps the versions that already exist on the destination." : "Cancelling stops the job on the server. It runs again at its next time."
+    }
+
+    func question(_ control: BackupControl, _ name: String) -> String {
+        switch control {
+        case .start: runsBackups ? String(localized: "Back up “\(name)” now?") : String(localized: "Run “\(name)” now?")
+        case .cancel: String(localized: "Cancel “\(name)”?")
+        }
+    }
+
+    func cancelMessage(serverName: String, name: String) -> String {
+        runsBackups
+            ? String(localized: "The running backup “\(name)” on “\(serverName)” stops. Existing versions are kept.")
+            : String(localized: "The running job “\(name)” on “\(serverName)” stops.")
+    }
+
+    func operationTitle(_ control: BackupControl, _ name: String) -> String {
+        switch control {
+        case .start: runsBackups ? String(localized: "Back up “\(name)”") : String(localized: "Run “\(name)”")
+        case .cancel: runsBackups ? String(localized: "Cancel backup “\(name)”") : String(localized: "Cancel “\(name)”")
         }
     }
 
@@ -122,6 +166,7 @@ public enum BackupProduct: Sendable {
         switch self {
         case .hyperBackup: "Hyper Backup"
         case .proxmox: "Backup tasks"
+        case .backupServer: "Tasks"
         }
     }
 }
@@ -239,7 +284,7 @@ public struct BackupView: View {
                         NavigationLink {
                             BackupTaskDetailView(model: model, taskID: task.id)
                         } label: {
-                            BackupRow(task: task, operation: operation(for: task))
+                            BackupRow(task: task, product: model.product, operation: operation(for: task))
                         }
                         .backupConfirmation(for: $pending, task: task, serverName: model.serverName, product: model.product, run: run)
                         .swipeActions { actionButton(task) }
@@ -269,7 +314,7 @@ public struct BackupView: View {
                 } else if model.isLoading {
                     ProgressView()
                 } else {
-                    ContentUnavailableView("No backup tasks", systemImage: "clock.arrow.circlepath",
+                    ContentUnavailableView(model.product.emptyTitle, systemImage: "clock.arrow.circlepath",
                                            description: Text(model.product.emptyHint))
                 }
             }
@@ -297,7 +342,7 @@ public struct BackupView: View {
                 Button("Cancel", systemImage: "stop.circle") { pending = PendingBackup(task: task, control: .cancel) }
                     .tint(.red)
             } else {
-                Button("Back Up Now", systemImage: "play.circle") { pending = PendingBackup(task: task, control: .start) }
+                Button(model.product.startButton, systemImage: "play.circle") { pending = PendingBackup(task: task, control: .start) }
                     .tint(.blue)
             }
         }
@@ -314,13 +359,16 @@ enum BackupActions {
         let backend = model.backend
         let control = pending.control
         let id = pending.task.id
-        let title = control == .start
-            ? String(localized: "Back up “\(pending.task.name)”")
-            : String(localized: "Cancel backup “\(pending.task.name)”")
-        let operation = center.enqueue(serverID: backend.serverID, serverName: model.serverName, kind: .backup(control, taskID: id), title: title) { _ in
-            try await backend.perform(control, backup: id)
+        let title = model.product.operationTitle(control, pending.task.name)
+        Task {
+            if control == .start, pending.task.deletesBackups {
+                guard await center.authorize("\(title) · \(model.serverName)") else { return }
+            }
+            let operation = center.enqueue(serverID: backend.serverID, serverName: model.serverName, kind: .backup(control, taskID: id), title: title) { _ in
+                try await backend.perform(control, backup: id)
+            }
+            model.watch(operation)
         }
-        model.watch(operation)
     }
 }
 
@@ -328,6 +376,7 @@ enum BackupActions {
 
 struct BackupRow: View {
     let task: BackupTask
+    let product: BackupProduct
     let operation: OperationCenter.Operation?
 
     var body: some View {
@@ -340,7 +389,7 @@ struct BackupRow: View {
                     if let operation {
                         OperationStatusView(operation)
                     } else {
-                        StatusChip(verbatim: task.statusTitle, color: task.statusColor)
+                        StatusChip(verbatim: task.statusTitle(for: product), color: task.statusColor)
                     }
                 }
                 if task.activity.isBusy {
@@ -391,7 +440,7 @@ struct BackupTaskDetailView: View {
                     VStack(spacing: 10) {
                         IconBadge(task.destination.symbol, color: task.statusColor, size: 72)
                         Text(task.name).font(.title2.weight(.bold)).multilineTextAlignment(.center)
-                        StatusChip(verbatim: task.statusTitle, color: task.statusColor)
+                        StatusChip(verbatim: task.statusTitle(for: model.product), color: task.statusColor)
                         if task.activity.isBusy {
                             ProgressView(value: task.progress ?? 0)
                                 .tint(task.statusColor)
@@ -404,7 +453,7 @@ struct BackupTaskDetailView: View {
                     .listRowBackground(Color.clear)
                 }
                 Section {
-                    LabeledContent("Destination", value: task.destination.title)
+                    LabeledContent(model.product.destinationLabel, value: task.destination.title)
                     if let online = task.targetOnline {
                         LabeledContent("Destination status") {
                             HStack(spacing: 4) {
@@ -414,14 +463,14 @@ struct BackupTaskDetailView: View {
                             .foregroundStyle(online ? Color.green : Color.red)
                         }
                     }
-                    LabeledContent("Last backup") {
+                    LabeledContent(model.product.lastLabel) {
                         if let last = task.lastBackup {
                             Text(last, format: .dateTime.day().month().hour().minute())
                         } else {
                             Text("Never")
                         }
                     }
-                    LabeledContent("Next backup") {
+                    LabeledContent(model.product.nextLabel) {
                         if let next = task.nextBackup {
                             Text(next, format: .dateTime.weekday().day().month().hour().minute())
                         } else {
@@ -433,7 +482,9 @@ struct BackupTaskDetailView: View {
                 if model.showsLogs {
                     Section {
                         NavigationLink {
-                            LogsView(backend: model.backend, sources: [.backup], backupTask: task.name, backupTitle: model.product.logTitle)
+                            // Only Hyper Backup writes the task's name into its log; Proxmox shows the whole task list.
+                            LogsView(backend: model.backend, sources: [.backup], backupTask: model.product == .hyperBackup ? task.name : nil,
+                                     backupTitle: model.product.logTitle)
                         } label: {
                             Label("Show Log", systemImage: "list.bullet.rectangle")
                         }
@@ -457,7 +508,7 @@ struct BackupTaskDetailView: View {
                             pending = PendingBackup(task: task, control: control)
                         } label: {
                             HStack {
-                                Label(control == .start ? "Back Up Now" : "Cancel Backup",
+                                Label(control == .start ? model.product.startButton : model.product.cancelButton,
                                       systemImage: control == .start ? "play.circle.fill" : "stop.circle.fill")
                                 Spacer()
                                 if sending { ProgressView() }
@@ -469,7 +520,7 @@ struct BackupTaskDetailView: View {
                         }
                     } footer: {
                         if task.activity.isBusy {
-                            Text("Cancelling keeps the versions that already exist on the destination.")
+                            Text(model.product.cancelHint)
                         } else if task.isTargetOffline {
                             Text("The destination is offline. Switch it on or check the connection first; the app checks it again before starting.")
                         } else {
@@ -511,16 +562,16 @@ extension View {
 
     func backupConfirmation(for pending: Binding<PendingBackup?>, task: BackupTask, serverName: String, product: BackupProduct, run: @escaping (PendingBackup) -> Void) -> some View {
         confirmationDialog(
-            pending.wrappedValue.map { $0.control == .start ? String(localized: "Back up “\($0.task.name)” now?") : String(localized: "Cancel “\($0.task.name)”?") } ?? "",
+            pending.wrappedValue.map { product.question($0.control, $0.task.name) } ?? "",
             isPresented: Binding(get: { pending.wrappedValue?.task.id == task.id }, set: { if !$0 { pending.wrappedValue = nil } }),
             titleVisibility: .visible,
             presenting: pending.wrappedValue
         ) { pending in
-            Button(pending.control == .start ? "Back Up Now" : "Cancel Backup", role: pending.control == .cancel ? .destructive : nil) { run(pending) }
+            Button(pending.control == .start ? product.startButton : product.cancelButton, role: pending.control == .cancel ? .destructive : nil) { run(pending) }
         } message: { pending in
             Text(pending.control == .start
                  ? product.startMessage(serverName: serverName, task: pending.task)
-                 : String(localized: "The running backup “\(pending.task.name)” on “\(serverName)” stops. Existing versions are kept."))
+                 : product.cancelMessage(serverName: serverName, name: pending.task.name))
         }
     }
 }

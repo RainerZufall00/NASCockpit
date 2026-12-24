@@ -1,6 +1,6 @@
 # Roadmap
 
-Was für eine vollständige Companion-App für Synology DSM und Proxmox VE noch fehlt. Stand: 21. Dezember 2026.
+Was für eine vollständige Companion-App für Synology DSM und Proxmox noch fehlt. Stand: 24. Dezember 2026.
 Erledigt: Proxmox-Snapshots und Proxmox-Updates über die Shell (nicht mehr in dieser Liste).
 Noch an echter Hardware zu prüfen: Snapshots auf Speicher ohne Snapshot-Unterstützung und mit eingeschränkten Rechten.
 
@@ -26,6 +26,8 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 - [ ] Zertifikate, Auto Block und Aufgabenplaner: Listen, Entsperren und "Run Now".
 - [ ] Container Manager: Details, Images laden und löschen, Netzwerke.
 - [ ] Proxmox: "Restart needed" nach einem echten Kernel-Update, auch mit einem Token, das nur Leserechte hat.
+- [ ] Proxmox Backup Server: Anmeldung (Passwort mit TOTP, API-Token, OpenID Connect), Datastores, "Verify", Jobs
+  starten und abbrechen, Protokolle. Bisher nur gegen nachgebaute Antworten getestet.
 
 ## Hoher Nutzen
 
@@ -63,7 +65,7 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 - [ ] **Speicher**: Zustand der ZFS-Pools, SMART-Werte der Laufwerke, Belegung je Speicher.
 - [ ] **Aufgaben**: laufende und letzte Aufgaben mit Protokoll, wie unten in der Proxmox-Weboberfläche.
 - [ ] **Diagramme pro Gast**: Verlauf von CPU, RAM und Netzwerk (`rrddata` je Gast).
-- [ ] **Proxmox Backup Server** als eigener Servertyp: Datastores, Belegung, Verify- und Prune-Jobs.
+- [x] **Proxmox Backup Server** als eigener Servertyp: Datastores, Belegung, vorhandene Backups, Jobs.
 
 - [x] **Sicherheitsberater**: Ergebnis des letzten Scans je Kategorie, nicht bestandene Prüfungen und
   "Scan Now" mit Fortschritt.

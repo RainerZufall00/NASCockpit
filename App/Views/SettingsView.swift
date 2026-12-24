@@ -193,7 +193,7 @@ struct BackgroundSettingsView: View {
                             get: { profile.notifyBackupFailures },
                             set: { manager.setNotifyBackupFailures(serverID, $0) }
                         )) {
-                            Label("Failed Backups", systemImage: "clock.arrow.circlepath")
+                            Label(profile.backend == .proxmoxBackup ? "Failed Jobs" : "Failed Backups", systemImage: "clock.arrow.circlepath")
                         }
                     } header: {
                         Text("Notifications")

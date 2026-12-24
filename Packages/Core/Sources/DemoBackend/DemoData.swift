@@ -30,6 +30,7 @@ public enum DemoData {
     public static let officeID = UUID(uuidString: "6C3E2D1A-0000-4000-8000-000000000002")!
     public static let backupID = UUID(uuidString: "6C3E2D1A-0000-4000-8000-000000000003")!
     public static let proxmoxID = UUID(uuidString: "6C3E2D1A-0000-4000-8000-000000000004")!
+    public static let backupServerID = UUID(uuidString: "6C3E2D1A-0000-4000-8000-000000000005")!
 
     public static let servers: [DemoServerSpec] = [
         DemoServerSpec(
@@ -180,6 +181,32 @@ public enum DemoData {
                 VirtualGuest(id: "lxc/202", vmid: 202, name: "paperless", node: "pve", kind: .container, status: .stopped, cores: 2, maxMemoryBytes: 2 * gib, maxDiskBytes: 40 * 1_000_000_000),
             ]
         ),
+        DemoServerSpec(
+            profile: ServerProfile(
+                id: backupServerID, name: "Backup Server",
+                addresses: [ServerAddress(host: "pbs.home.example", port: 8007, label: "LAN")],
+                backend: .proxmoxBackup, authMethod: .apiToken, username: "nas-admin@pbs!nascockpit",
+                sortOrder: 4, colorName: "teal", iconName: BackendKind.proxmoxBackup.iconName
+            ),
+            model: "Intel N100 (4 threads)",
+            osVersion: "Proxmox Backup Server 3.3.2",
+            uptimeBase: 1_950_000,
+            cpuBase: 0.09,
+            memoryBase: 0.34,
+            memoryTotal: 16 * gib,
+            volumes: datastores().map { VolumeInfo(id: "datastore/\($0.name)", name: $0.name, status: $0.status, totalBytes: $0.totalBytes, usedBytes: $0.usedBytes) }
+                + [VolumeInfo(id: "rootfs", name: "Root file system", status: .normal, totalBytes: 60 * 1_000_000_000, usedBytes: 9 * 1_000_000_000)],
+            disks: [
+                DiskInfo(id: "/dev/sda", name: "sda (HDD)", model: "WDC WD80EFZZ-68BTXN0", status: .normal),
+                DiskInfo(id: "/dev/sdb", name: "sdb (HDD)", model: "WDC WD80EFZZ-68BTXN0", status: .normal),
+            ],
+            packages: [
+                PackageItem(id: "proxmox-backup-server", name: "proxmox-backup-server", version: "3.3.2-1", status: .running, availableVersion: "3.3.4-1", summary: "Proxmox Backup Server daemon"),
+            ],
+            systemUpdate: nil,
+            isOffline: false,
+            capabilities: [.dashboard, .datastores, .backup, .backupLogs, .logs, .settings, .power]
+        ),
     ]
 
     public static var profiles: [ServerProfile] { servers.map(\.profile) }
@@ -308,6 +335,61 @@ public enum DemoData {
             BackupTask(id: "backup-weekly-pbs", name: "Weekly to PBS", destination: .other("pbs-offsite"), lastResult: .failed,
                        lastBackup: now.addingTimeInterval(-3 * 86_400), nextBackup: tonight.addingTimeInterval(4 * 86_400)),
         ]
+    }
+
+    // MARK: Proxmox Backup Server
+
+    static func datastores(now: Date = .now) -> [Datastore] {
+        [
+            Datastore(name: "main", comment: "ZFS mirror", totalBytes: 8 * tb, usedBytes: 3_400_000_000_000, estimatedFull: now.addingTimeInterval(420 * 86_400), deduplication: 14.2),
+            Datastore(name: "usb-offsite", comment: "Taken home every Friday", isUnplugged: true),
+        ]
+    }
+
+    static func backupServerJobs(now: Date = .now) -> [BackupTask] {
+        let midnight = Calendar.current.startOfDay(for: now.addingTimeInterval(86_400))
+        func job(_ id: String, _ name: String, _ result: BackupResult, hoursAgo: Double, next: Date, deletesBackups: Bool = false) -> BackupTask {
+            BackupTask(id: id, name: name, destination: .other("main"), lastResult: result, lastBackup: now.addingTimeInterval(-hoursAgo * 3600),
+                       nextBackup: next, deletesBackups: deletesBackups)
+        }
+        return [
+            job("verify:v-1", "Verification · main", .success, hoursAgo: 9, next: midnight.addingTimeInterval(5 * 3600)),
+            job("prune:p-1", "Prune · main", .success, hoursAgo: 11, next: midnight.addingTimeInterval(3600), deletesBackups: true),
+            job("gc:main", "Garbage collection · main", .success, hoursAgo: 72, next: midnight.addingTimeInterval(4 * 86_400)),
+            job("sync:s-1", "Sync · offsite:tank → main", .partial, hoursAgo: 2, next: now.addingTimeInterval(4 * 3600)),
+        ]
+    }
+
+    static func backupGroups(now: Date = .now) -> [BackupGroup] {
+        let last = Calendar.current.startOfDay(for: now).addingTimeInterval(2.5 * 3600)
+        let night = last <= now ? last : last.addingTimeInterval(-86_400)
+        func group(_ kind: BackupGroup.Kind, _ id: String, _ name: String?, _ count: Int, namespace: String = "", daysAgo: Double = 0) -> BackupGroup {
+            BackupGroup(store: "main", namespace: namespace, kind: kind, backupID: id, comment: name, owner: "pve@pbs!backup", count: count,
+                        lastBackup: night.addingTimeInterval(-daysAgo * 86_400))
+        }
+        return [
+            group(.container, "200", "pihole", 14),
+            group(.container, "201", "nginx-proxy", 14),
+            group(.host, "laptop", nil, 3, daysAgo: 6),
+            group(.virtualMachine, "100", "homeassistant", 14),
+            group(.virtualMachine, "102", "truenas", 7),
+            group(.virtualMachine, "310", "test-cluster", 4, namespace: "lab", daysAgo: 2),
+        ]
+    }
+
+    static func backupSnapshots(of group: BackupGroup) -> [BackupSnapshot] {
+        guard let last = group.lastBackup else { return [] }
+        let size: Int64 = (group.kind == .container ? 8 : 34) * gib
+        return (0..<group.count).map { (day: Int) -> BackupSnapshot in
+            BackupSnapshot(
+                date: last.addingTimeInterval(-Double(day) * 86_400),
+                sizeBytes: size,
+                comment: day == 5 ? "before upgrade" : nil,
+                isProtected: day == 5,
+                isEncrypted: group.kind == .host,
+                verification: day == 0 ? nil : .ok
+            )
+        }
     }
 
     static func shareSnapshots(now: Date = .now) -> [ShareSnapshots] {

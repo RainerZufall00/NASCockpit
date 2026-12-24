@@ -144,7 +144,7 @@ struct WakeOnLANSetupView: View {
         switch profile.backend {
         case .synology:
             String(localized: "Filled in automatically once the app has connected. DSM shows it under Control Panel → Network → Network Interface.")
-        case .proxmox:
+        case .proxmox, .proxmoxBackup:
             String(localized: "On the host: `ip link` shows it as link/ether of the network port (e.g. eno1 or enp1s0), not of a bridge.")
         }
     }
@@ -153,7 +153,7 @@ struct WakeOnLANSetupView: View {
         switch profile.backend {
         case .synology:
             String(localized: "Turn on \"Enable WOL on LAN 1\" under Control Panel → Hardware & Power → General. Wake-on-LAN works after a shutdown, not after a power loss.")
-        case .proxmox:
+        case .proxmox, .proxmoxBackup:
             String(localized: "Enable Wake-on-LAN in the BIOS, and on the host run `ethtool -s eno1 wol g` (with your port name). To keep it after a reboot, add `post-up ethtool -s eno1 wol g` to the port in /etc/network/interfaces.")
         }
     }

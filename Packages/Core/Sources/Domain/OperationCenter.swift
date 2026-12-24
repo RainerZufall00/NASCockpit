@@ -28,6 +28,8 @@ public final class OperationCenter {
         case taskRun(taskID: Int)
         case imagePull(String)
         case imageDelete(String)
+        /// `target`: ID of the backup group, plus the time for a single backup.
+        case verifyBackup(target: String)
 
         /// Stopping an upload leaves nothing half done on the NAS; everything else runs to its end.
         public var isCancellable: Bool {

@@ -358,7 +358,7 @@ struct PVERequestTests {
         let request = try PVERequestBuilder.request(address: address, method: .post, path: "access/ticket", params: ["username": "a b@pam", "password": "p&w=1+2"], auth: nil, timeout: 5)
         #expect(request.url?.absoluteString == "https://pve.lan:8006/api2/json/access/ticket")
         #expect(PVERequestBuilder.parameters(of: request) == ["username": "a b@pam", "password": "p&w=1+2"])
-        let read = try PVERequestBuilder.request(address: address, method: .get, path: "nodes", params: ["type": "vm"], auth: .token("u@pam!t=s"), timeout: 5)
+        let read = try PVERequestBuilder.request(address: address, method: .get, path: "nodes", params: ["type": "vm"], auth: PVEProduct.virtualEnvironment.tokenAuth(id: "u@pam!t", secret: "s"), timeout: 5)
         #expect(read.url?.query() == "type=vm")
         #expect(read.value(forHTTPHeaderField: "Authorization") == "PVEAPIToken=u@pam!t=s")
     }

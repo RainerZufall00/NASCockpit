@@ -135,6 +135,16 @@ public protocol ServerBackend: Actor {
     /// Returns once the NAS accepted the request; the backup itself keeps running on the NAS.
     func perform(_ control: BackupControl, backup id: String) async throws
 
+    // MARK: Datastores (Proxmox Backup Server)
+    func datastores() async throws -> [Datastore]
+    /// Paths of all namespaces the account may read; "" is the root.
+    func namespaces(in store: String) async throws -> [String]
+    func backupGroups(in store: String, namespace: String) async throws -> [BackupGroup]
+    /// Newest first.
+    func backupSnapshots(of group: BackupGroup) async throws -> [BackupSnapshot]
+    /// Checks one backup, or all of the group. Returns once the server accepted the request; the check runs there.
+    func verify(_ group: BackupGroup, snapshot: BackupSnapshot?) async throws
+
     // MARK: Snapshot Replication
     /// Shared folders that support snapshots, with their snapshots.
     func shareSnapshots() async throws -> [ShareSnapshots]

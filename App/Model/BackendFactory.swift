@@ -13,6 +13,8 @@ enum BackendFactory {
             return SynologyBackend(profile: profile, credentials: credentials, deviceName: deviceName)
         case .proxmox:
             return ProxmoxBackend(profile: profile, credentials: credentials, deviceName: deviceName, openID: interactive ? OpenIDWebAuthorizer() : nil)
+        case .proxmoxBackup:
+            return ProxmoxBackupBackend(profile: profile, credentials: credentials, deviceName: deviceName, openID: interactive ? OpenIDWebAuthorizer() : nil)
         }
     }
 }

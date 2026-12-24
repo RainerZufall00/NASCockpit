@@ -5,16 +5,35 @@ public typealias ServerID = UUID
 public enum BackendKind: String, Codable, Sendable, CaseIterable {
     case synology
     case proxmox
+    case proxmoxBackup
 
     /// Port the web interface listens on by default.
     public var defaultHTTPSPort: Int {
         switch self {
         case .synology: 5001
         case .proxmox: 8006
+        case .proxmoxBackup: 8007
         }
     }
 
     public var supportsPlainHTTP: Bool { self == .synology }
+
+    /// Proxmox VE or Proxmox Backup Server: `user@realm` accounts, API tokens, OpenID Connect, HTTPS only.
+    public var isProxmox: Bool { self != .synology }
+
+    public var iconName: String {
+        switch self {
+        case .synology: "externaldrive.connected.to.line.below"
+        case .proxmox: "server.rack"
+        case .proxmoxBackup: "externaldrive.badge.timemachine"
+        }
+    }
+
+    /// Version 1.0 does not know the Backup Server: when it saves a profile that came through iCloud, it stores the
+    /// type as Synology but keeps the icon. The icon brings the type back.
+    public init(stored rawValue: String, iconName: String) {
+        self = iconName == Self.proxmoxBackup.iconName ? .proxmoxBackup : Self(rawValue: rawValue) ?? .synology
+    }
 }
 
 /// How the app signs in. Synology: password (+ OTP). Proxmox: password (+ TOTP), API token or OpenID Connect.

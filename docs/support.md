@@ -6,7 +6,7 @@
 
 ## English
 
-NAS Cockpit shows all your Synology NAS and Proxmox VE servers in one native app for iPhone and iPad: status,
+NAS Cockpit shows all your Synology NAS, Proxmox VE servers and Proxmox Backup Servers in one native app for iPhone and iPad: status,
 updates, containers, virtual machines, backups and logs. The app is free, has no in-app purchases, no
 subscriptions and no tracking.
 
@@ -17,8 +17,9 @@ subscriptions and no tracking.
 
 ### Getting started
 
-1. Tap **Add Server** and choose **Synology DSM** or **Proxmox VE**.
-2. Enter the address of your server, e.g. `https://nas.local:5001` or `https://pve.local:8006`.
+1. Tap **Add Server** and choose **Synology DSM**, **Proxmox VE** or **Proxmox Backup Server**.
+2. Enter the address of your server, e.g. `https://nas.local:5001`, `https://pve.local:8006` or
+   `https://pbs.local:8007`.
 3. Sign in. The first time, the app shows the server's certificate and remembers it (certificate pinning), so
    self-signed certificates work safely.
 
@@ -27,7 +28,7 @@ No server at hand? Tap **Try the Demo** on the first screen to explore the app w
 ### Frequently asked questions
 
 **Which versions are supported?**
-Synology DSM 7.2 or later and Proxmox VE. The app needs iOS 26 or later.
+Synology DSM 7.2 or later, Proxmox VE and Proxmox Backup Server. The app needs iOS 26 or later.
 
 **Can I use the app outside my home network?**
 Yes, through a VPN such as WireGuard or Tailscale. The app deliberately does not support Synology QuickConnect
@@ -43,6 +44,10 @@ With user name, password and – if set up – a TOTP code, with an API token (`
 under *Datacenter → Permissions → API Tokens*), or with OpenID Connect. For OpenID Connect, allow the redirect
 URL `nascockpit://oidc` for the Proxmox client in your identity provider. After signing in in the browser, the
 app offers to create an API token, so later sign-ins and the background refresh work without the browser.
+
+**How do I sign in to Proxmox Backup Server?**
+The same three ways. Create the API token under *Access Control → API Token* and then give it a role under
+*Permissions*, for example `Admin` on the path `/`: a new token has no rights of its own.
 
 **Why can't the app install Proxmox updates directly?**
 The Proxmox API has no call that installs updates. The app lists them and hands the update command to your
@@ -72,7 +77,7 @@ Solutions GmbH.
 
 ## Deutsch
 
-NAS Cockpit zeigt alle deine Synology-NAS und Proxmox-VE-Server in einer nativen App für iPhone und iPad: Status,
+NAS Cockpit zeigt alle deine Synology-NAS, Proxmox-VE-Server und Proxmox Backup Server in einer nativen App für iPhone und iPad: Status,
 Updates, Container, virtuelle Maschinen, Backups und Protokolle. Die App ist kostenlos und hat keine In-App-Käufe,
 keine Abos und kein Tracking. Die Oberfläche ist auf Englisch.
 
@@ -83,8 +88,9 @@ keine Abos und kein Tracking. Die Oberfläche ist auf Englisch.
 
 ### Erste Schritte
 
-1. Auf **Add Server** tippen und **Synology DSM** oder **Proxmox VE** wählen.
-2. Die Adresse deines Servers eingeben, z. B. `https://nas.local:5001` oder `https://pve.local:8006`.
+1. Auf **Add Server** tippen und **Synology DSM**, **Proxmox VE** oder **Proxmox Backup Server** wählen.
+2. Die Adresse deines Servers eingeben, z. B. `https://nas.local:5001`, `https://pve.local:8006` oder
+   `https://pbs.local:8007`.
 3. Anmelden. Beim ersten Mal zeigt die App das Zertifikat des Servers und merkt es sich (Zertifikat-Pinning).
    Selbst signierte Zertifikate funktionieren so sicher.
 
@@ -94,7 +100,7 @@ auszuprobieren.
 ### Häufige Fragen
 
 **Welche Versionen werden unterstützt?**
-Synology DSM 7.2 oder neuer und Proxmox VE. Die App braucht iOS 26 oder neuer.
+Synology DSM 7.2 oder neuer, Proxmox VE und Proxmox Backup Server. Die App braucht iOS 26 oder neuer.
 
 **Kann ich die App außerhalb meines Heimnetzes nutzen?**
 Ja, über ein VPN wie WireGuard oder Tailscale. Synology QuickConnect und andere Relay-Dienste unterstützt die
@@ -111,6 +117,10 @@ und Secret, angelegt unter *Datacenter → Permissions → API Tokens*) oder üb
 erlaubst du im Identity Provider beim Proxmox-Client die Redirect-URL `nascockpit://oidc`. Nach der Anmeldung im
 Browser bietet die App an, ein API-Token anzulegen. Spätere Anmeldungen und die Hintergrundaktualisierung
 kommen dann ohne Browser aus.
+
+**Wie melde ich mich beim Proxmox Backup Server an?**
+Auf denselben drei Wegen. Lege das API-Token unter *Access Control → API Token* an und gib ihm danach unter
+*Permissions* eine Rolle, zum Beispiel `Admin` auf dem Pfad `/`. Ein neues Token hat keine eigenen Rechte.
 
 **Warum installiert die App Proxmox-Updates nicht direkt?**
 Die Proxmox-API hat dafür keinen Aufruf. Die App zeigt die Updates an und übergibt den Befehl an deine

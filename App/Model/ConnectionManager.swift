@@ -234,7 +234,7 @@ final class ConnectionManager {
     /// OpenID profile without an API token open the browser.
     func connect(_ id: ServerID, otp: String? = nil, interactive: Bool = false) async {
         guard let backend = backends[id] else { return }
-        if let proxmox = backend as? ProxmoxBackend {
+        if let proxmox = backend as? any ProxmoxHost {
             await proxmox.setInteractiveSignIn(interactive)
         }
         do {
@@ -389,7 +389,7 @@ final class ConnectionManager {
         profiles.compactMap { profile in
             guard let backend = backends[profile.id], runtime[profile.id]?.state.isConnected == true else { return nil }
             return UpdateSource(id: profile.id, name: profile.name, iconName: profile.iconName, colorName: profile.colorName, backend: backend,
-                                shellHost: profile.backend == .proxmox ? profile.shellHost : nil)
+                                shellHost: profile.backend.isProxmox ? profile.shellHost : nil)
         }
     }
 

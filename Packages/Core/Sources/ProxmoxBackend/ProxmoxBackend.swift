@@ -7,7 +7,7 @@ import Networking
 ///
 /// Sign-in: password (+ TOTP), API token, or OpenID Connect through the app's browser. Host updates
 /// are listed and refreshed (`apt update`), but installing them is not offered by the Proxmox API.
-public actor ProxmoxBackend: ServerBackend {
+public actor ProxmoxBackend: ProxmoxHost {
     public nonisolated let serverID: ServerID
     public nonisolated let events: AsyncStream<BackendEvent>
     private let connection: PVEConnection
@@ -52,7 +52,6 @@ public actor ProxmoxBackend: ServerBackend {
         await connection.state.isConnected ? Self.capabilitySet : []
     }
 
-    /// Lets the next `connect` open the browser for an OpenID sign-in (only for user-driven connects).
     public func setInteractiveSignIn(_ allowed: Bool) async {
         await connection.setInteractiveSignIn(allowed)
     }
@@ -69,7 +68,6 @@ public actor ProxmoxBackend: ServerBackend {
         await connection.trust(certificate)
     }
 
-    /// Realms the host offers, without signing in (add-server flow: pick the OpenID realm).
     public func availableRealms() async throws -> [(realm: String, type: String, comment: String?)] {
         do {
             return try await connection.realms().map { ($0.realm, $0.type ?? "", $0.comment) }
@@ -78,9 +76,6 @@ public actor ProxmoxBackend: ServerBackend {
         }
     }
 
-    /// Creates an API token for the signed-in user so later sign-ins need no browser, and switches this
-    /// connection to it. Returns the full token ID and the secret (shown by Proxmox only once); the
-    /// caller stores the secret as the profile's credential.
     public func createAPIToken(name: String) async throws -> (tokenID: String, secret: String) {
         do {
             let token = try await connection.createAPIToken(name: name)
@@ -109,10 +104,6 @@ public actor ProxmoxBackend: ServerBackend {
 
     // MARK: Updates (host packages)
 
-    public func installedPackages() async throws -> [PackageItem] {
-        throw BackendError.notSupported
-    }
-
     public func updates() async throws -> [UpdateItem] {
         try await read {
             let node = try await self.connection.node()
@@ -136,14 +127,6 @@ public actor ProxmoxBackend: ServerBackend {
         }
     }
 
-    public func installPackageUpdate(_ id: String, progress: @escaping ProgressHandler) async throws {
-        throw BackendError.notSupported
-    }
-
-    public func installSystemUpdate(progress: @escaping ProgressHandler) async throws {
-        throw BackendError.notSupported
-    }
-
     // MARK: Logs
 
     public func logs(_ query: LogQuery) async throws -> LogPage {
@@ -164,18 +147,6 @@ public actor ProxmoxBackend: ServerBackend {
             }
         }
     }
-
-    public func notifications() async throws -> [NASNotification] {
-        throw BackendError.notSupported
-    }
-
-    // MARK: Containers (Docker) – not a Proxmox feature
-
-    public func containers() async throws -> [ContainerItem] { throw BackendError.notSupported }
-    public func composeProjects() async throws -> [ComposeProject] { throw BackendError.notSupported }
-    public func containerLogs(_ name: String, limit: Int) async throws -> [ContainerLogLine] { throw BackendError.notSupported }
-    public func perform(_ action: ContainerAction, container name: String) async throws { throw BackendError.notSupported }
-    public func perform(_ action: ProjectAction, project id: String) async throws { throw BackendError.notSupported }
 
     // MARK: Virtual machines and containers
 
@@ -242,17 +213,7 @@ public actor ProxmoxBackend: ServerBackend {
         denied
     }
 
-    public func setPackage(_ id: String, running: Bool) async throws { throw BackendError.notSupported }
-
     // MARK: Control Panel (only power)
-
-    public func updateSettings() async throws -> UpdateSettings { throw BackendError.notSupported }
-    public func setUpdatePolicy(_ policy: UpdatePolicy) async throws { throw BackendError.notSupported }
-    public func users() async throws -> [NASUser] { throw BackendError.notSupported }
-    public func setUser(_ name: String, disabled: Bool) async throws { throw BackendError.notSupported }
-    public func terminalSettings() async throws -> TerminalSettings { throw BackendError.notSupported }
-    public func setSSH(enabled: Bool) async throws { throw BackendError.notSupported }
-    public func activeConnections() async throws -> [ActiveConnection] { throw BackendError.notSupported }
 
     public func perform(_ action: PowerAction, progress: @escaping ProgressHandler) async throws {
         try await write(.power) {
@@ -272,14 +233,6 @@ public actor ProxmoxBackend: ServerBackend {
     public func signedInUser() async -> String {
         await connection.username
     }
-
-    // MARK: File Station – not a Proxmox feature
-
-    public func sharedFolders() async throws -> [FileItem] { throw BackendError.notSupported }
-    public func folderContents(_ path: String) async throws -> [FileItem] { throw BackendError.notSupported }
-    public func transfer(_ path: String, to destination: String, mode: TransferMode, progress: @escaping ProgressHandler) async throws { throw BackendError.notSupported }
-    public func createFolder(named name: String, in folder: String) async throws { throw BackendError.notSupported }
-    public func delete(_ paths: [String], progress: @escaping ProgressHandler) async throws { throw BackendError.notSupported }
 
     // MARK: Backups (vzdump jobs)
 
@@ -330,13 +283,6 @@ public actor ProxmoxBackend: ServerBackend {
         if online.isEmpty { return [try await connection.node()] }
         return online
     }
-
-    // MARK: Snapshot Replication – not a Proxmox feature
-
-    public func shareSnapshots() async throws -> [ShareSnapshots] { throw BackendError.notSupported }
-    public func takeSnapshot(of share: String, description: String) async throws { throw BackendError.notSupported }
-    public func replicationPlans() async throws -> [ReplicationPlan] { throw BackendError.notSupported }
-    public func syncReplication(_ planID: String) async throws { throw BackendError.notSupported }
 
     // MARK: Helpers
 

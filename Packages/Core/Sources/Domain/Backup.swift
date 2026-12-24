@@ -47,6 +47,8 @@ public struct BackupTask: Identifiable, Sendable, Hashable {
     public var nextBackup: Date?
     /// Whether the destination answered the last check. nil = not checked or the NAS does not say.
     public var targetOnline: Bool?
+    /// A run removes old backups by rule (prune jobs of the Backup Server).
+    public var deletesBackups: Bool
 
     public init(
         id: String,
@@ -56,7 +58,8 @@ public struct BackupTask: Identifiable, Sendable, Hashable {
         lastResult: BackupResult? = nil,
         lastBackup: Date? = nil,
         nextBackup: Date? = nil,
-        targetOnline: Bool? = nil
+        targetOnline: Bool? = nil,
+        deletesBackups: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -66,6 +69,7 @@ public struct BackupTask: Identifiable, Sendable, Hashable {
         self.lastBackup = lastBackup
         self.nextBackup = nextBackup
         self.targetOnline = targetOnline
+        self.deletesBackups = deletesBackups
     }
 
     public var isTargetOffline: Bool { targetOnline == false }

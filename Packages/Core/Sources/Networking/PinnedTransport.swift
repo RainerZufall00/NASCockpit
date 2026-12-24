@@ -48,8 +48,9 @@ public final class PinnedTransport: HTTPTransport {
     public func fetch(_ request: URLRequest) async throws -> HTTPResponse {
         try await checked(request) {
             let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse else { throw TransportError.invalidResponse }
-            return HTTPResponse(status: http.statusCode, body: data)
+            guard let http = response as? HTTPURLResponse, let url = http.url else { throw TransportError.invalidResponse }
+            let cookies = HTTPCookie.cookies(withResponseHeaderFields: http.allHeaderFields as? [String: String] ?? [:], for: url)
+            return HTTPResponse(status: http.statusCode, body: data, cookies: Dictionary(cookies.map { ($0.name, $0.value) }) { $1 })
         }
     }
 

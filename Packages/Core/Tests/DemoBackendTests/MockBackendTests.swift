@@ -228,3 +228,28 @@ struct MockBackendTests {
         #expect(try await demo().pendingRestart() == nil)
     }
 }
+
+@Suite("Demo Backup Server")
+struct DemoBackupServerTests {
+    private let backend = MockBackend(spec: DemoData.spec(for: DemoData.backupServerID)!, latency: .zero, startConnected: true, actionDuration: 0)
+
+    @Test func verifyingMarksTheBackup() async throws {
+        let stores = try await backend.datastores()
+        #expect(stores.map(\.name) == ["main", "usb-offsite"])
+        #expect(try await backend.backupGroups(in: "main", namespace: "lab").count == 1)
+        let group = try #require(try await backend.backupGroups(in: "main", namespace: "").first)
+        let newest = try #require(try await backend.backupSnapshots(of: group).first)
+        #expect(newest.verification == nil)
+        try await backend.verify(group, snapshot: newest)
+        #expect(try await backend.backupSnapshots(of: group).first?.verification == .ok)
+    }
+
+    @Test func jobsAndTaskList() async throws {
+        let jobs = try await backend.backupTasks()
+        #expect(jobs.filter(\.deletesBackups).map(\.id) == ["prune:p-1"])
+        let log = try await backend.logs(LogQuery(source: .backup, limit: 10))
+        #expect(log.entries.first?.message.contains("WARNINGS") == true)
+        #expect(await backend.deniedActions().contains(.packageUpdate))
+        #expect(try await backend.pendingRestart() == nil)
+    }
+}

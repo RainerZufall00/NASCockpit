@@ -1,0 +1,7 @@
+{"data":[
+ {"store":"main","comment":"ZFS mirror"},
+ {"store":"archive","maintenance":"read-only"},
+ {"store":"broken"},
+ {"store":"usb-offsite","comment":""},
+ {"store":"paused","maintenance":"type=offline,message=\"new disks\""}
+]}

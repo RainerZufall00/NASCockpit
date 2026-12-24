@@ -1,0 +1,6 @@
+{"data":[
+ {"backup-type":"vm","backup-id":"101","last-backup":1766530800,"backup-count":14,"files":["index.json.blob"],"owner":"pve@pbs!backup","comment":"homeassistant"},
+ {"backup-type":"vm","backup-id":"20","last-backup":1766530900,"backup-count":3,"files":[],"owner":"pve@pbs!backup"},
+ {"backup-type":"ct","backup-id":"200","last-backup":1766531000,"backup-count":7,"files":[],"owner":"pve@pbs!backup","comment":"pihole"},
+ {"backup-type":"host","backup-id":"laptop","last-backup":1766000000,"backup-count":1,"files":[],"owner":"anna@pbs"}
+]}

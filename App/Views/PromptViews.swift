@@ -212,7 +212,7 @@ struct OTPEntryView: View {
             colorName: colorName ?? "blue",
             title: String(localized: "Two-Factor Code"),
             subtitle: serverName,
-            message: kind == .proxmox
+            message: kind.isProxmox
                 ? String(localized: "Enter the code from your authenticator app. Proxmox asks for it at every sign-in; use an API token if you want to avoid that.")
                 : String(localized: "Enter the code from your authenticator app. This device will be remembered, so the code is only needed once."),
             errorMessage: errorMessage,

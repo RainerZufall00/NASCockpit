@@ -76,7 +76,7 @@ public final class ServerProfileRecord {
             name: name,
             addresses: addresses,
             lastReachedAddressID: lastReachedAddressID,
-            backend: BackendKind(rawValue: backendRaw) ?? .synology,
+            backend: BackendKind(stored: backendRaw, iconName: iconName),
             authMethod: authMethodRaw.map(AuthMethod.init(rawValue:)) ?? .password,
             username: username,
             pinnedSPKI: pin.spki,

@@ -19,6 +19,7 @@ Packages/Core/          Local Swift package
   Persistence/          SwiftData profiles, app-group status cache
   SynologyBackend/      DSM client: catalog, login/OTP/device token, re-login, endpoints, mapping
   ProxmoxBackend/       Proxmox VE client: ticket/TOTP, API token, OpenID Connect, tasks, mapping
+    BackupServer/       Proxmox Backup Server on the same connection layer
   DemoBackend/          MockBackend for demo mode, previews and screenshots
   DesignSystem/         Tiles, usage bars, formatting, operation status and activity sheet
   DashboardFeature/ PackagesFeature/ UpdatesFeature/ ContainersFeature/ LogsFeature/
@@ -265,6 +266,30 @@ A second adapter (`ProxmoxBackend`) behind the same `ServerBackend` protocol. Ad
 Must be verified against a real host: the exact `NeedTFA` / `tfa-challenge` login shape, `next-run` in
 `/cluster/backup`, `/lxc/{vmid}/interfaces`, and which vzdump job settings a given PVE release accepts in
 `/nodes/{node}/vzdump`. The fixtures in `Tests/ProxmoxBackendTests/Fixtures` are synthetic.
+
+### Proxmox Backup Server
+
+Server type "Proxmox Backup Server" (`ProxmoxBackupBackend`, port 8007, HTTPS only). It shares the connection layer
+with Proxmox VE; `PVEProduct` holds the differences (cookie `PBSAuthCookie`, header `PBSAPIToken=user@realm!name:secret`,
+TOTP challenge). The node is always `localhost`.
+
+- Sign-in: password (+ TOTP), API token or OpenID Connect. Tokens of the Backup Server have no rights of their own:
+  the token the app creates after a browser sign-in gets the role `Admin` on `/` (`PUT /access/acl`), limited by the
+  user's own rights. If that fails, the app deletes the token again.
+- Dashboard: host status, datastores and root file system as volumes, disks. The disk list reads SMART values, so it
+  is fetched once an hour at most.
+- Datastores: usage, deduplication, estimated date when full, maintenance mode, namespaces, backup groups and their
+  backups with size, protection, encryption and verification state. "Verify" checks one backup or a whole group
+  (`POST /admin/datastore/{store}/verify`; a group skips backups verified in the last 30 days). The app only waits
+  until the server has accepted the task.
+- Jobs: verify, prune, sync and garbage collection with last result and next run; run now and cancel. Starting a prune
+  job deletes backups, so it needs Face ID.
+- Deleting single backups or groups is left out on purpose. That stays in the web interface.
+- Logs: journal, sign-ins and the task list. Host updates and "Restart needed" work as on Proxmox VE.
+- Notifications: failed jobs use the "Failed Jobs" switch (the same setting as failed backups).
+
+Read from the 3.2 source, not yet tested against a real server: everything above, and in particular the OpenID sign-in,
+push sync jobs and unplugged removable datastores (both since 3.3). The fixtures are synthetic.
 
 ### Security Advisor (DSM)
 

@@ -1,7 +1,7 @@
 <h1 align="center">NAS Cockpit</h1>
 
 <p align="center">
-  <b>All your Synology NAS and Proxmox hosts – and all their updates – in one native app.</b><br>
+  <b>All your Synology NAS, Proxmox hosts and Proxmox Backup Servers – and all their updates – in one native app.</b><br>
   iPhone &amp; iPad · iOS 26 · Swift 6 &amp; SwiftUI · no tracking · no third-party dependencies
 </p>
 
@@ -56,6 +56,13 @@ written down instead of hidden.
 - VMs and containers across the cluster: start, shut down, stop, reboot, snapshots
 - vzdump backup jobs with *Back Up Now*, host updates, *Restart needed* after a kernel update, journal and sign-in logs
 - *Open Shell* hands host or guest over to your terminal app (WebSSH, Termius, Blink, Prompt …)
+
+**Proxmox Backup Server**
+
+- Datastores with usage, deduplication and the estimated date when they are full
+- Stored backups per VM, container and host with their verification state, *Verify* for one backup or all of a guest
+- Verify, prune, sync and garbage collection jobs: last result, next run, *Run Now*
+- Host updates, *Restart needed* after a kernel update, journal, sign-in and task logs
 
 ## 🔒 Security
 

@@ -102,16 +102,16 @@ final class AddServerModel {
 
     var validAddresses: [ServerAddress] { addresses.compactMap(\.address) }
 
-    var isProxmox: Bool { kind == .proxmox }
+    var isProxmox: Bool { kind.isProxmox }
 
     var canSubmit: Bool {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty, !validAddresses.isEmpty, step == .form else { return false }
         switch (kind, proxmoxAuth) {
-        case (.synology, _), (.proxmox, .password):
+        case (.synology, _), (_, .password):
             return !username.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
-        case (.proxmox, .apiToken):
+        case (_, .apiToken):
             return tokenID.contains("!") && tokenID.contains("@") && !tokenSecret.isEmpty
-        case (.proxmox, .openID):
+        case (_, .openID):
             return !selectedRealm.isEmpty
         }
     }
@@ -123,16 +123,28 @@ final class AddServerModel {
                 addresses[index].usesHTTPS = true
                 addresses[index].port = String(kind.defaultHTTPSPort)
             }
-            if kind == .proxmox { addresses[index].usesHTTPS = true }
+            if kind.isProxmox { addresses[index].usesHTTPS = true }
         }
-        if kind == .proxmox, colorName == "blue" { colorName = "orange" }
+        // Each host has its own realms.
+        realms = []
+        selectedRealm = ""
+        // Follow the type until the user picks a colour of their own.
+        if colorName == Self.defaultColor(old) { colorName = Self.defaultColor(kind) }
+    }
+
+    private static func defaultColor(_ kind: BackendKind) -> String {
+        switch kind {
+        case .synology: "blue"
+        case .proxmox: "orange"
+        case .proxmoxBackup: "teal"
+        }
     }
 
     private var authMethod: AuthMethod {
         switch (kind, proxmoxAuth) {
-        case (.synology, _), (.proxmox, .password): .password
-        case (.proxmox, .apiToken): .apiToken
-        case (.proxmox, .openID): .openID(realm: selectedRealm)
+        case (.synology, _), (_, .password): .password
+        case (_, .apiToken): .apiToken
+        case (_, .openID): .openID(realm: selectedRealm)
         }
     }
 
@@ -163,14 +175,14 @@ final class AddServerModel {
             trustedCertificateName: trustedCertificateName,
             savesPassword: secret == nil ? false : savesPassword,
             colorName: colorName,
-            iconName: isProxmox ? "server.rack" : "externaldrive.connected.to.line.below"
+            iconName: kind.iconName
         )
         self.profile = profile
         if let secret {
             await credentials.set(ServerCredentials(password: secret), for: profile.id)
         }
         let backend = BackendFactory.make(for: profile, credentials: credentials, deviceName: ConnectionManager.deviceName, interactive: true)
-        if let proxmox = backend as? ProxmoxBackend {
+        if let proxmox = backend as? any ProxmoxHost {
             await proxmox.setInteractiveSignIn(true)
         }
         self.backend = backend
@@ -243,13 +255,14 @@ final class AddServerModel {
         isLoadingRealms = true
         defer { isLoadingRealms = false }
         errorMessage = nil
-        let probeProfile = ServerProfile(name: "probe", addresses: validAddresses, backend: .proxmox, authMethod: .openID(realm: ""), username: "", pinnedSPKI: pinnedSPKI, trustedCertificateName: trustedCertificateName)
-        let probe = ProxmoxBackend(profile: probeProfile, credentials: credentials, deviceName: ConnectionManager.deviceName)
+        let probeProfile = ServerProfile(name: "probe", addresses: validAddresses, backend: kind, authMethod: .openID(realm: ""), username: "", pinnedSPKI: pinnedSPKI, trustedCertificateName: trustedCertificateName)
+        let probe = BackendFactory.make(for: probeProfile, credentials: credentials, deviceName: ConnectionManager.deviceName, interactive: false)
+        guard let probe = probe as? any ProxmoxHost else { return }
         do {
             let found = try await probe.availableRealms().map { Realm(realm: $0.realm, type: $0.type, comment: $0.comment) }
             realms = found.filter { $0.type == "openid" }
             if realms.isEmpty {
-                errorMessage = String(localized: "This host has no OpenID Connect realm. Add one under Datacenter → Permissions → Realms first.")
+                errorMessage = String(localized: "This host has no OpenID Connect realm. Add one under \(kind == .proxmoxBackup ? "Access Control" : "Datacenter → Permissions") → Realms first.")
             } else if !realms.contains(where: { $0.realm == selectedRealm }) {
                 selectedRealm = realms[0].realm
             }
@@ -273,7 +286,7 @@ final class AddServerModel {
         var stored = await credentials.credentials(for: profile.id)
 
         if profile.authMethod.isOpenID {
-            if createsAPIToken, let proxmox = backend as? ProxmoxBackend {
+            if createsAPIToken, let proxmox = backend as? any ProxmoxHost {
                 do {
                     let token = try await proxmox.createAPIToken(name: Self.tokenName)
                     profile.username = token.tokenID
@@ -365,9 +378,9 @@ struct AddServerView: View {
                 Picker("Type", selection: $model.kind) {
                     Text("Synology DSM").tag(BackendKind.synology)
                     Text("Proxmox VE").tag(BackendKind.proxmox)
+                    Text("Proxmox Backup Server").tag(BackendKind.proxmoxBackup)
                 }
-                .pickerStyle(.segmented)
-                TextField("Name", text: $model.name, prompt: Text(model.isProxmox ? "e.g. Proxmox Lab" : "e.g. Home NAS"))
+                TextField("Name", text: $model.name, prompt: Text(nameExample))
                     .textInputAutocapitalization(.words)
                 ColorSwatchPicker(selection: $model.colorName)
             }
@@ -375,7 +388,7 @@ struct AddServerView: View {
             Section {
                 ForEach($model.addresses) { $address in
                     VStack(spacing: 8) {
-                        TextField("Host or IP", text: $address.host, prompt: Text(model.isProxmox ? "pve.local or 192.168.1.20" : "nas.local or 192.168.1.10"))
+                        TextField("Host or IP", text: $address.host, prompt: Text(Self.hostExample(model.kind)))
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -411,7 +424,7 @@ struct AddServerView: View {
                 Text("Addresses")
             } footer: {
                 if model.isProxmox {
-                    Text("Proxmox listens on port 8006 and always uses HTTPS. Self-signed certificates are confirmed once by their fingerprint. The app tries the last reached address first, then the others in this order.")
+                    Text("\(model.kind == .proxmoxBackup ? "Proxmox Backup Server" : "Proxmox VE") listens on port \(String(model.kind.defaultHTTPSPort)) and always uses HTTPS. Self-signed certificates are confirmed once by their fingerprint. The app tries the last reached address first, then the others in this order.")
                 } else {
                     Text("HTTPS uses DSM port 5001, HTTP port 5000. HTTP is unencrypted and therefore only allowed in your home network or through a VPN such as WireGuard or Tailscale, which encrypts the connection itself. The app tries the last reached address first, then the others in this order.")
                 }
@@ -450,6 +463,22 @@ struct AddServerView: View {
         .disabled(model.step == .connecting)
     }
 
+    private var nameExample: LocalizedStringKey {
+        switch model.kind {
+        case .synology: "e.g. Home NAS"
+        case .proxmox: "e.g. Proxmox Lab"
+        case .proxmoxBackup: "e.g. Backup Server"
+        }
+    }
+
+    static func hostExample(_ kind: BackendKind) -> LocalizedStringKey {
+        switch kind {
+        case .synology: "nas.local or 192.168.1.10"
+        case .proxmox: "pve.local or 192.168.1.20"
+        case .proxmoxBackup: "pbs.local or 192.168.1.30"
+        }
+    }
+
     private var synologyAccount: some View {
         Section {
             TextField("Account", text: $model.username)
@@ -480,7 +509,7 @@ struct AddServerView: View {
             }
             switch model.proxmoxAuth {
             case .password:
-                TextField("User", text: $model.username, prompt: Text("root@pam or admin@pve"))
+                TextField("User", text: $model.username, prompt: Text(model.kind == .proxmoxBackup ? "root@pam or admin@pbs" : "root@pam or admin@pve"))
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -518,6 +547,8 @@ struct AddServerView: View {
             switch model.proxmoxAuth {
             case .password:
                 Text("A user with two-factor authentication (TOTP) is asked for the code at every sign-in; the app cannot refresh such a server in the background. Prefer an API token for that.")
+            case .apiToken where model.kind == .proxmoxBackup:
+                Text("Create the token under Access Control → API Token. A new token may do nothing yet: give it a role under Permissions, for example Admin on the path “/”, or Audit if the app should only show things. The user needs these rights too. The secret is shown only once; it is stored in this device’s Keychain.")
             case .apiToken:
                 Text("Create the token under Datacenter → Permissions → API Tokens. Turn off “Privilege Separation” so the token has the user’s permissions, or give the token its own. The secret is shown by Proxmox only once; it is stored in this device’s Keychain.")
             case .openID:
@@ -534,6 +565,8 @@ private struct FinishedView: View {
     @Binding var createsAPIToken: Bool
     let errorMessage: String?
     let onDone: () -> Void
+
+    private var accessMenu: String { hint.kind == .proxmoxBackup ? "Access Control" : "Datacenter → Permissions" }
 
     var body: some View {
         ScrollView {
@@ -552,7 +585,9 @@ private struct FinishedView: View {
                             Label("Create API token for automatic sign-in", systemImage: "key.fill")
                                 .font(.headline)
                         }
-                        Text("The browser sign-in lasts two hours. With a token in this device’s Keychain the app signs in by itself afterwards and can refresh in the background. The token is created for your own account without privilege separation; you can revoke it any time under Datacenter → Permissions → API Tokens.")
+                        Text(hint.kind == .proxmoxBackup
+                             ? "The browser sign-in lasts two hours. With a token in this device’s Keychain the app signs in by itself afterwards and can refresh in the background. The token is created for your own account and gets the Admin role, but never more rights than you have; you can revoke it any time under Access Control → API Token."
+                             : "The browser sign-in lasts two hours. With a token in this device’s Keychain the app signs in by itself afterwards and can refresh in the background. The token is created for your own account without privilege separation; you can revoke it any time under Datacenter → Permissions → API Tokens.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -566,15 +601,15 @@ private struct FinishedView: View {
                         Label("Recommendation", systemImage: "lightbulb")
                             .font(.headline)
                         if hint.usesBuiltInAdmin {
-                            if hint.kind == .proxmox {
-                                Text("You signed in as root@pam. Consider a dedicated user (Datacenter → Permissions → Users) with an API token for this app, so root stays out of the Keychain of a phone.")
+                            if hint.kind.isProxmox {
+                                Text("You signed in as root@pam. Consider a dedicated user (\(accessMenu) → \(hint.kind == .proxmoxBackup ? "User Management" : "Users")) with an API token for this app, so root stays out of the Keychain of a phone.")
                             } else {
                                 Text("You signed in with the built-in “admin” account. It is the first target of attacks. Create a separate account in the “administrators” group for this app (Control Panel → User & Group) and disable “admin”.")
                             }
                         }
                         if hint.lacksTwoFactor {
-                            if hint.kind == .proxmox {
-                                Text("This account has no two-factor authentication. Turn it on in Proxmox (Datacenter → Permissions → Two Factor), or use an API token for this app and keep the password for the web UI only.")
+                            if hint.kind.isProxmox {
+                                Text("This account has no two-factor authentication. Turn it on in Proxmox (\(accessMenu) → Two Factor), or use an API token for this app and keep the password for the web UI only.")
                             } else {
                                 Text("This account has no two-factor authentication. Turn it on in DSM (Personal → Security → 2-Factor Authentication). The app asks for the code only once and then remembers this device.")
                             }

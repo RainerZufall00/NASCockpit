@@ -28,7 +28,7 @@ final class ServerEditModel {
         username = profile.username
     }
 
-    var isProxmox: Bool { original.backend == .proxmox }
+    var isProxmox: Bool { original.backend.isProxmox }
 
     /// Only a password account can change its user here; tokens and OpenID are set up when adding the server.
     var canEditAccount: Bool { original.authMethod == .password }
@@ -142,7 +142,7 @@ struct ServerEditView: View {
             ForEach($model.addresses) { $address in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        TextField("Host or IP", text: $address.host, prompt: Text(model.isProxmox ? "pve.local or 192.168.1.20" : "nas.local or 192.168.1.10"))
+                        TextField("Host or IP", text: $address.host, prompt: Text(AddServerView.hostExample(model.original.backend)))
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()

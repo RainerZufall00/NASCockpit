@@ -172,9 +172,10 @@ enum PVEMapping {
     /// Proxmox has no "restart required" flag. It boots the newest installed kernel, so a restart is due when
     /// that is not the one that is running. Kernels the app cannot compare (self-built) give no hint.
     static func pendingRestart(_ packages: [AptVersionDTO]) -> PendingRestart? {
-        guard let running = packages.lazy.compactMap(\.runningKernel).first, let runningVersion = kernelVersion(running) else { return nil }
+        guard let running = packages.lazy.compactMap(\.kernel).first, let runningVersion = kernelVersion(running) else { return nil }
         let installed = packages
-            .filter { $0.currentState == "Installed" }
+            // The Backup Server lists only installed packages and sends no state.
+            .filter { ($0.currentState ?? "Installed") == "Installed" }
             .compactMap { kernelRelease(ofPackage: $0.package ?? "") }
             .compactMap { release in kernelVersion(release).map { (release, $0) } }
         guard let newest = installed.max(by: { $0.1.lexicographicallyPrecedes($1.1) }),
@@ -331,7 +332,7 @@ enum PVEMapping {
         return LogPage(entries: entries, total: totalCount, nextOffset: lines.isEmpty || next >= totalCount ? nil : next)
     }
 
-    private static func matchesKeyword(_ entry: LogEntry, _ keyword: String?) -> Bool {
+    static func matchesKeyword(_ entry: LogEntry, _ keyword: String?) -> Bool {
         guard let keyword, !keyword.isEmpty else { return true }
         return entry.message.localizedCaseInsensitiveContains(keyword) || entry.category.localizedCaseInsensitiveContains(keyword)
     }

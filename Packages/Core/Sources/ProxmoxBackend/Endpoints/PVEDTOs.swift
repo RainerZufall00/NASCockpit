@@ -4,7 +4,9 @@ import Foundation
 // optional so a field that a future release drops or renames never breaks the whole screen.
 
 struct TicketDTO: Decodable, Sendable {
-    let ticket: String?
+    var ticket: String?
+    /// "name=value" when the ticket came as a cookie; not part of the body.
+    var cookie: String?
     let csrf: String?
     let username: String?
     let needTFA: PVEScalar?
@@ -257,9 +259,15 @@ struct AptVersionDTO: Decodable, Sendable {
     let currentState: String?
     /// Only on "proxmox-ve": the release of the kernel that is running.
     let runningKernel: String?
+    /// Backup Server, on "proxmox-backup": "running kernel: 6.8.12-5-pve".
+    var extraInfo: String?
 
     private enum CodingKeys: String, CodingKey {
-        case package = "Package", currentState = "CurrentState", runningKernel = "RunningKernel"
+        case package = "Package", currentState = "CurrentState", runningKernel = "RunningKernel", extraInfo = "ExtraInfo"
+    }
+
+    var kernel: String? {
+        runningKernel ?? extraInfo.flatMap { $0.hasPrefix("running kernel: ") ? String($0.dropFirst("running kernel: ".count)) : nil }
     }
 }
 
@@ -270,9 +278,11 @@ struct SyslogLineDTO: Decodable, Sendable {
 
 struct TokenCreateDTO: Decodable, Sendable {
     let fullTokenID: String?
+    /// The full ID on the Backup Server; on Proxmox VE only the name.
+    let tokenID: String?
     let value: String?
 
-    private enum CodingKeys: String, CodingKey { case fullTokenID = "full-tokenid", value }
+    private enum CodingKeys: String, CodingKey { case fullTokenID = "full-tokenid", tokenID = "tokenid", value }
 }
 
 /// `/access/openid/auth-url` answers with the URL as a plain string.

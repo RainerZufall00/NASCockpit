@@ -5,7 +5,7 @@ Free companion app for people who run a Synology NAS or a Proxmox VE server at h
 
 HOW TO TEST (no credentials needed)
 1. Launch the app and tap "Try the Demo".
-2. The overview "All NAS" shows four fictional servers: three Synology NAS (one of them unreachable on purpose) and one Proxmox host.
+2. The overview "All NAS" shows five fictional servers: three Synology NAS (one of them unreachable on purpose), one Proxmox host and one Proxmox Backup Server.
 3. Tap "Updates" in the sidebar to see all updates across servers; select some and tap "Update" (simulated).
 4. Tap "Home NAS" for its sections: Dashboard, Packages, Containers, File Station, Hyper Backup, Logs and Control Panel.
 5. Tap "Proxmox Lab" and "VMs & Containers" to start or stop a guest (simulated).

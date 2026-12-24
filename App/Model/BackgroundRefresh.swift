@@ -251,6 +251,11 @@ struct BackgroundRefresher: Sendable {
         case .containerFailed(let container, let exitCode):
             content.title = String(localized: "\(name): Container stopped with an error")
             content.body = String(localized: "\(container) exited with code \(String(exitCode)).")
+        case .backupFailed(let task, let partial) where profile.backend == .proxmoxBackup:
+            content.title = partial
+                ? String(localized: "\(name): Job finished with warnings")
+                : String(localized: "\(name): Job failed")
+            content.body = task
         case .backupFailed(let task, let partial):
             content.title = partial
                 ? String(localized: "\(name): Backup finished with skipped files")

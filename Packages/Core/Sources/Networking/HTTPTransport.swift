@@ -18,10 +18,13 @@ public enum TransportError: Error, Sendable, Hashable {
 public struct HTTPResponse: Sendable {
     public let status: Int
     public let body: Data
+    /// Cookies the response sets, by name. Proxmox Backup Server can hand out its ticket this way.
+    public let cookies: [String: String]
 
-    public init(status: Int, body: Data) {
+    public init(status: Int, body: Data, cookies: [String: String] = [:]) {
         self.status = status
         self.body = body
+        self.cookies = cookies
     }
 
     public var isSuccess: Bool { (200..<300).contains(status) }

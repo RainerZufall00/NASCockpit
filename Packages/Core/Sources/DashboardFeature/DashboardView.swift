@@ -150,10 +150,13 @@ public struct DashboardView: View {
                                 Spacer()
                                 HealthBadge(volume.status)
                             }
-                            UsageBar(fraction: volume.usage, height: 8)
-                            Text("\(Format.bytes(volume.usedBytes)) of \(Format.bytes(volume.totalBytes)) used (\(Format.percent(volume.usage)))")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                            // Offline storage has no numbers.
+                            if volume.totalBytes > 0 {
+                                UsageBar(fraction: volume.usage, height: 8)
+                                Text("\(Format.bytes(volume.usedBytes)) of \(Format.bytes(volume.totalBytes)) used (\(Format.percent(volume.usage)))")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         if volume.id != snapshot.volumes.last?.id { Divider() }
                     }

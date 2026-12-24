@@ -39,6 +39,8 @@ public actor MockBackend: ServerBackend {
     private var securityRuns = 0
     /// Bumped on every start / cancel so an older simulated run stops updating.
     private var backupRuns: [String: Int] = [:]
+    /// Backups verified in this session, by group.
+    private var verifiedBackups: [BackupGroup.ID: Set<Date>] = [:]
 
     public init(spec: DemoServerSpec, latency: Duration = .milliseconds(350), startConnected: Bool = false, actionDuration: Double = 1) {
         self.spec = spec
@@ -50,7 +52,11 @@ public actor MockBackend: ServerBackend {
         containerList = spec.containers
         projectList = spec.projects
         guestList = spec.guests
-        backups = spec.profile.backend == .proxmox ? DemoData.proxmoxBackupTasks() : DemoData.backupTasks()
+        backups = switch spec.profile.backend {
+        case .synology: DemoData.backupTasks()
+        case .proxmox: DemoData.proxmoxBackupTasks()
+        case .proxmoxBackup: DemoData.backupServerJobs()
+        }
         security = DemoData.securityReport(for: spec.profile.id)
         isConnected = startConnected && !spec.isOffline
         isOffline = spec.isOffline
@@ -140,7 +146,7 @@ public actor MockBackend: ServerBackend {
         items += packages.compactMap { package in
             package.availableVersion.map {
                 UpdateItem(serverID: serverID, kind: .package(id: package.id), name: package.name, installedVersion: package.version, availableVersion: $0,
-                           requiresReboot: spec.profile.backend == .proxmox && package.name.contains("kernel"))
+                           requiresReboot: spec.profile.backend.isProxmox && package.name.contains("kernel"))
             }
         }
         return items
@@ -253,6 +259,7 @@ public actor MockBackend: ServerBackend {
         let all: [LogEntry] = switch query.source {
         case .system: Self.generatedLogs().filter { $0.category != "Connection" }
         case .connection: Self.generatedLogs().filter { $0.category == "Connection" }
+        case .backup where spec.profile.backend == .proxmoxBackup: Self.generatedTaskLog(tasks: backups)
         case .backup: Self.generatedBackupLogs(tasks: backups)
         }
         let keyword = query.keyword?.lowercased()
@@ -355,7 +362,7 @@ public actor MockBackend: ServerBackend {
 
     public func deniedActions() -> Set<WriteAction> {
         // Proxmox has no API for installing host updates; the app only lists them.
-        spec.profile.backend == .proxmox ? [.packageUpdate] : []
+        spec.profile.backend.isProxmox ? [.packageUpdate] : []
     }
 
     public func setPackage(_ id: String, running: Bool) async throws {
@@ -674,6 +681,42 @@ public actor MockBackend: ServerBackend {
         }
     }
 
+    // MARK: Datastores (Proxmox Backup Server)
+
+    public func datastores() async throws -> [Datastore] {
+        try requireConnection()
+        try await Task.sleep(for: latency)
+        return DemoData.datastores()
+    }
+
+    public func namespaces(in store: String) async throws -> [String] {
+        try requireConnection()
+        return ["", "lab"]
+    }
+
+    public func backupGroups(in store: String, namespace: String) async throws -> [BackupGroup] {
+        try requireConnection()
+        try await Task.sleep(for: latency)
+        return DemoData.backupGroups().filter { $0.store == store && $0.namespace == namespace }
+    }
+
+    public func backupSnapshots(of group: BackupGroup) async throws -> [BackupSnapshot] {
+        try requireConnection()
+        try await Task.sleep(for: latency)
+        return DemoData.backupSnapshots(of: group).map { snapshot in
+            var snapshot = snapshot
+            if verifiedBackups[group.id]?.contains(snapshot.date) == true { snapshot.verification = .ok }
+            return snapshot
+        }
+    }
+
+    public func verify(_ group: BackupGroup, snapshot: BackupSnapshot?) async throws {
+        try requireConnection()
+        try await simulate(seconds: 1.5)
+        let dates = snapshot.map { [$0.date] } ?? DemoData.backupSnapshots(of: group).map(\.date)
+        verifiedBackups[group.id, default: []].formUnion(dates)
+    }
+
     // MARK: Snapshot Replication
 
     public func shareSnapshots() async throws -> [ShareSnapshots] {
@@ -826,6 +869,25 @@ public actor MockBackend: ServerBackend {
     private func clamp(_ value: Double) -> Double { min(1, max(0, value)) }
 
     /// Hyper Backup log: one run per task per night for two weeks, newest first, matching each task's result.
+    /// The task list of a Backup Server: one line per run.
+    static func generatedTaskLog(tasks: [BackupTask], now: Date = .now) -> [LogEntry] {
+        let runs = tasks.flatMap { task in
+            (0..<14).compactMap { day -> (date: Date, task: BackupTask, result: BackupResult?)? in
+                task.lastBackup.map { ($0.addingTimeInterval(-Double(day) * 86_400), task, day == 0 ? task.lastResult : .success) }
+            }
+        }
+        return runs.sorted { $0.date > $1.date }.enumerated().map { index, run in
+            let suffix = switch run.result {
+            case .success, nil: ""
+            case .partial: " · WARNINGS: 1"
+            case .failed: " · job errors"
+            case .cancelled: " · task aborted"
+            }
+            return LogEntry(id: index, date: run.date, level: run.result == .failed ? .error : suffix.isEmpty ? .info : .warning,
+                            category: run.task.id.split(separator: ":").first.map(String.init) ?? "", user: "root@pam", message: run.task.name + suffix)
+        }
+    }
+
     static func generatedBackupLogs(tasks: [BackupTask], now: Date = .now) -> [LogEntry] {
         var entries: [(Date, LogLevel, String, String)] = []
         for (taskIndex, task) in tasks.enumerated() {

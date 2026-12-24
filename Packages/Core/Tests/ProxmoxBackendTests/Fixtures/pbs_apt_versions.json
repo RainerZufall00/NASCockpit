@@ -1,0 +1,8 @@
+{"data":[
+ {"Package":"proxmox-backup","Title":"unknown","Arch":"unknown","Description":"unknown","Version":"3.2.0","OldVersion":"3.2.0","Origin":"unknown","Priority":"unknown","Section":"unknown","ExtraInfo":"running kernel: 6.8.12-5-pve"},
+ {"Package":"proxmox-backup-server","Version":"3.2.7-1","OldVersion":"3.2.7-1","ExtraInfo":"running version: 3.2.7"},
+ {"Package":"proxmox-kernel-helper","Version":"8.1.0","OldVersion":"8.1.0"},
+ {"Package":"proxmox-kernel-6.8.12-5-pve-signed","Version":"6.8.12-5","OldVersion":"6.8.12-5"},
+ {"Package":"proxmox-kernel-6.8.12-10-pve-signed","Version":"6.8.12-10","OldVersion":"6.8.12-10"},
+ {"Package":"proxmox-kernel-6.8","Version":"6.8.12-10","OldVersion":"6.8.12-10"}
+]}

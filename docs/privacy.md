@@ -1,6 +1,6 @@
 # Privacy Policy / Datenschutzerklärung – NAS Cockpit
 
-*Last updated / Stand: 21 December 2026*
+*Last updated / Stand: 24 December 2026*
 
 [English](#english) · [Deutsch](#deutsch)
 
@@ -8,7 +8,7 @@
 
 ## English
 
-NAS Cockpit is an app for managing Synology NAS and Proxmox VE servers that **you** run or have access to. The
+NAS Cockpit is an app for managing Synology NAS, Proxmox VE and Proxmox Backup Server systems that **you** run or have access to. The
 developer does not run any servers for the app and does not collect any data about you.
 
 ### Responsible
@@ -24,7 +24,7 @@ Email: feedback@mail.mueller.ad
 
 | Data | Recipient | When |
 |---|---|---|
-| Server address, user name, password or API token, two-factor codes, and the actions you take (for example installing an update or starting a VM) | **Your own Synology NAS or Proxmox VE server** | When you connect, refresh or run an action |
+| Server address, user name, password or API token, two-factor codes, and the actions you take (for example installing an update or starting a VM) | **Your own Synology NAS, Proxmox VE server or Proxmox Backup Server** | When you connect, refresh or run an action |
 | Your sign-in with the OpenID Connect provider | The provider your Proxmox server is set up with, in the system browser | Only when you sign in with OpenID Connect |
 | Server profiles: name, addresses, port, user name, certificate fingerprint, Wake-on-LAN settings, colour and icon | **Your own private iCloud** (Apple CloudKit), with the sensitive fields end-to-end encrypted | When iCloud Sync is on (default; can be turned off in Settings) |
 | Wake-on-LAN packet with the server's MAC address | Your local network | Only when you tap *Wake Up* |
@@ -67,7 +67,7 @@ Changes to this policy are published on this page.
 
 ## Deutsch
 
-NAS Cockpit ist eine App zur Verwaltung von Synology-NAS und Proxmox-VE-Servern, die **du** betreibst oder
+NAS Cockpit ist eine App zur Verwaltung von Synology-NAS, Proxmox-VE-Servern und Proxmox Backup Servern, die **du** betreibst oder
 nutzt. Der Entwickler betreibt keine Server für die App und erhebt keine Daten über dich.
 
 ### Verantwortlich
@@ -83,7 +83,7 @@ E-Mail: feedback@mail.mueller.ad
 
 | Daten | Empfänger | Wann |
 |---|---|---|
-| Server-Adresse, Benutzername, Passwort oder API-Token, Zwei-Faktor-Codes und deine Aktionen (z. B. ein Update installieren oder eine VM starten) | **Dein eigenes Synology-NAS bzw. dein Proxmox-VE-Server** | Beim Verbinden, Aktualisieren und Ausführen von Aktionen |
+| Server-Adresse, Benutzername, Passwort oder API-Token, Zwei-Faktor-Codes und deine Aktionen (z. B. ein Update installieren oder eine VM starten) | **Dein eigenes Synology-NAS, dein Proxmox-VE-Server bzw. dein Proxmox Backup Server** | Beim Verbinden, Aktualisieren und Ausführen von Aktionen |
 | Deine Anmeldung beim OpenID-Connect-Anbieter | Der Anbieter, mit dem dein Proxmox-Server eingerichtet ist, im Browser des Systems | Nur wenn du dich über OpenID Connect anmeldest |
 | Serverprofile: Name, Adressen, Port, Benutzername, Fingerabdruck des Zertifikats, Wake-on-LAN-Einstellungen, Farbe und Symbol | **Deine eigene private iCloud** (Apple CloudKit), die sensiblen Felder Ende-zu-Ende-verschlüsselt | Wenn der iCloud-Sync an ist (Standard; in den Einstellungen abschaltbar) |
 | Wake-on-LAN-Paket mit der MAC-Adresse des Servers | Dein lokales Netzwerk | Nur wenn du auf *Wake Up* tippst |

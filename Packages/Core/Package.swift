@@ -52,7 +52,7 @@ let package = Package(
         // The only module that knows DSM.
         .target(name: "SynologyBackend", dependencies: ["Domain", "Networking"]),
 
-        // The only module that knows Proxmox VE.
+        // The only module that knows Proxmox VE and Proxmox Backup Server.
         .target(name: "ProxmoxBackend", dependencies: ["Domain", "Networking"]),
 
         // MockBackend for demo mode, previews and App Store screenshots.
