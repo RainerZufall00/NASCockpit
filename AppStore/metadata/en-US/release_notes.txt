@@ -1,1 +1,19 @@
-First release.
+NEW: PROXMOX BACKUP SERVER
+• A third server type next to Synology and Proxmox VE: datastores with their usage, existing backups and their verification state.
+• Start and stop prune, verify, sync and garbage collection jobs, with the full task log.
+• Verify, protect, comment on and delete single backups.
+
+SYNOLOGY
+• File Station: view, share and rename files, upload from Photos or the Files app, search subfolders. Properties with folder size, permissions and MD5 checksum.
+• Dashboard: UPS and storage pools, with the progress of a repair or expansion.
+• Control Panel: certificate expiry dates, unblock IP addresses, run tasks from Task Scheduler.
+• Container Manager: ports, folders and variables of each container, networks, pull and clean up images.
+
+PROXMOX VE
+• A hint when the host needs a restart after a kernel update.
+• A guide with direct links for using a dedicated user with an API token instead of root.
+
+FOR EVERY SERVER
+• Edit a server later: name, addresses, account and certificate.
+• Renewed certificates from public authorities are accepted without asking again.
+• New notifications: power failure, expiring certificates, RAID work and a pending restart.

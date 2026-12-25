@@ -3,24 +3,29 @@ NAS Cockpit brings every Synology NAS and Proxmox host you run into one native a
 EVERY SERVER ON ONE SCREEN
 • CPU, RAM and storage of every server, with warnings right where you see them.
 • All updates in one list: packages, DSM and Proxmox host updates. Select several and install them in one go – one after another per server, in parallel across servers.
-• Optional notifications for storage problems, new updates, crashed containers and failed backups. Plus DSM's own notifications, for all servers in one list.
+• Optional notifications for storage problems, new updates, crashed containers, failed backups, power failures and expiring certificates. Plus DSM's own notifications, for all servers in one list.
 • Home Screen widgets for server status and open updates.
 • Wake-on-LAN: wake a sleeping server, and the app reconnects on its own.
 • iCloud sync: your servers show up on all your devices, end-to-end encrypted in your own iCloud. Passwords never leave the device.
 
 SYNOLOGY DSM 7.2 AND LATER
-• Live dashboard: load, network, temperature, volumes and drives.
+• Live dashboard: load, network, temperature, volumes, storage pools, drives and UPS.
 • Package Center: update, start, stop. DSM updates with restart monitoring.
-• Container Manager: containers and Compose projects, with logs.
-• File Station: browse, copy, move, create folders, delete.
+• Container Manager: containers and Compose projects with logs, plus images and networks.
+• File Station: view, share, upload, search, rename, copy, move and delete, with properties and folder size.
 • Hyper Backup: tasks, destination status and Back Up Now. Plus Snapshot Replication.
-• Virtual Machine Manager, Control Panel (users, SSH, update policy, restart and shut down) and logs by source.
+• Virtual Machine Manager, Control Panel (users, SSH, update policy, certificates, blocked IPs, Task Scheduler, restart and shut down) and logs by source.
 
 PROXMOX VE
 • Sign in with password and TOTP, an API token or OpenID Connect – passkeys work.
 • VMs and containers across the cluster: start, shut down, stop, reboot, snapshots.
-• Backup jobs with Back Up Now, host updates, journal and sign-in log.
+• Backup jobs with Back Up Now, host updates with a hint when a restart is needed, journal and sign-in log.
 • Open Shell hands the host or guest over to your terminal app, such as WebSSH, Termius, Blink or Prompt.
+
+PROXMOX BACKUP SERVER
+• Datastores with their usage, existing backups and their verification state.
+• Prune, verify, sync and garbage collection jobs with the full task log.
+• Verify, protect, comment on and delete single backups.
 
 SECURITY FIRST
 Admin credentials for your NAS are about as sensitive as it gets. So:
@@ -35,7 +40,7 @@ FREE AND OPEN
 No account, no ads, no tracking, no in-app purchases. The source code is on GitHub. No server at hand? Try everything in the demo.
 
 GOOD TO KNOW
-• You need a Synology NAS with DSM 7.2 or later or a Proxmox VE server.
+• You need a Synology NAS with DSM 7.2 or later, a Proxmox VE server or a Proxmox Backup Server.
 • The server has to be reachable from your iPhone or iPad, at home or through a VPN.
 
 NAS Cockpit is an independent app. It is not affiliated with or endorsed by Synology Inc. or Proxmox Server Solutions GmbH. Synology and DSM are trademarks of Synology Inc. Proxmox is a trademark of Proxmox Server Solutions GmbH.
