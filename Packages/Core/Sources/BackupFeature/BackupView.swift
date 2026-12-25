@@ -35,7 +35,7 @@ extension BackupTask {
             progress.map { String(localized: "Running \(Int(($0 * 100).rounded())) %") } ?? String(localized: "Running")
         case .waiting: String(localized: "Waiting")
         case .maintenance: String(localized: "Checking")
-        case .suspended: String(localized: "Suspended")
+        case .suspended: product == .hyperBackup ? String(localized: "Suspended") : String(localized: "Disabled")
         case .idle where isTargetOffline: String(localized: "Destination offline")
         case .idle:
             switch lastResult {
@@ -48,11 +48,11 @@ extension BackupTask {
         }
     }
 
-    var statusColor: Color {
+    func statusColor(for product: BackupProduct) -> Color {
         switch activity {
         case .running: .blue
         case .waiting, .maintenance: .teal
-        case .suspended: .orange
+        case .suspended: product == .hyperBackup ? .orange : .gray
         case .idle where isTargetOffline: .red
         case .idle:
             switch lastResult {
@@ -381,7 +381,7 @@ struct BackupRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            IconBadge(task.destination.symbol, color: task.statusColor, size: 36)
+            IconBadge(task.destination.symbol, color: task.statusColor(for: product), size: 36)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(task.name).font(.body.weight(.medium)).lineLimit(1)
@@ -389,12 +389,12 @@ struct BackupRow: View {
                     if let operation {
                         OperationStatusView(operation)
                     } else {
-                        StatusChip(verbatim: task.statusTitle(for: product), color: task.statusColor)
+                        StatusChip(verbatim: task.statusTitle(for: product), color: task.statusColor(for: product))
                     }
                 }
                 if task.activity.isBusy {
                     ProgressView(value: task.progress ?? 0)
-                        .tint(task.statusColor)
+                        .tint(task.statusColor(for: product))
                         .opacity(task.progress == nil ? 0.4 : 1)
                 }
                 HStack(spacing: 4) {
@@ -438,12 +438,12 @@ struct BackupTaskDetailView: View {
             List {
                 Section {
                     VStack(spacing: 10) {
-                        IconBadge(task.destination.symbol, color: task.statusColor, size: 72)
+                        IconBadge(task.destination.symbol, color: task.statusColor(for: model.product), size: 72)
                         Text(task.name).font(.title2.weight(.bold)).multilineTextAlignment(.center)
-                        StatusChip(verbatim: task.statusTitle(for: model.product), color: task.statusColor)
+                        StatusChip(verbatim: task.statusTitle(for: model.product), color: task.statusColor(for: model.product))
                         if task.activity.isBusy {
                             ProgressView(value: task.progress ?? 0)
-                                .tint(task.statusColor)
+                                .tint(task.statusColor(for: model.product))
                                 .padding(.horizontal, 40)
                                 .padding(.top, 4)
                         }

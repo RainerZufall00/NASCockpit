@@ -14,6 +14,7 @@ PROXMOX VE
 • Alle Aufgaben des Clusters mit vollständigem Protokoll; laufende Aufgaben abbrechen.
 • Snapshots, Backups und Aufgaben direkt aus der Liste öffnen: Gast gedrückt halten.
 • „Jetzt sichern“ für Backup-Jobs klappt auch mit API-Token und startet im Cluster auf allen Knoten.
+• Jeder Backup-Job zeigt nur noch seinen eigenen letzten Lauf, und „Abbrechen“ stoppt nur diesen Job.
 • Hinweis, wenn der Host nach einem Kernel-Update neu starten muss.
 • Anleitung mit direkten Links, um statt root einen eigenen Benutzer mit API-Token zu verwenden.
 

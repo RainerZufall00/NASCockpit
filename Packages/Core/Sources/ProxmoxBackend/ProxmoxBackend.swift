@@ -12,6 +12,10 @@ public actor ProxmoxBackend: ProxmoxHost {
     public nonisolated let events: AsyncStream<BackendEvent>
     private let connection: PVEConnection
     private var denied: Set<WriteAction> = [.packageUpdate, .systemUpdate]
+    /// Commands of backup tasks by task ID. They never change, so each log is read once.
+    private var commands: [String: VzdumpCommand] = [:]
+    /// Backup tasks started here: task ID → job ID.
+    private var startedRuns: [String: String] = [:]
 
     public init(
         profile: ServerProfile,
@@ -344,22 +348,47 @@ public actor ProxmoxBackend: ProxmoxHost {
         try await read {
             let jobs = try await self.connection.call(PVEEndpoints.Cluster.backupJobs)
             guard !jobs.isEmpty else { return [] }
-            let nodes = try await self.onlineNodes()
-            var tasks: [TaskListEntryDTO] = []
-            for node in nodes {
-                tasks += (try? await self.connection.call(PVEEndpoints.Node.tasks(node, type: "vzdump", limit: 50))) ?? []
-            }
+            let tasks = try await self.vzdumpTasks()
+            let owners = await self.owners(of: tasks, jobs: jobs)
             var archives: [ContentDTO] = []
             let localNode = try await self.connection.node()
             for storage in Set(jobs.compactMap(\.storage)) {
                 archives += (try? await self.connection.call(PVEEndpoints.Node.backupContent(localNode, storage: storage))) ?? []
             }
-            return PVEMapping.backupTasks(jobs: jobs, tasks: tasks, archives: archives)
+            return PVEMapping.backupTasks(jobs: jobs, tasks: tasks, owners: owners, archives: archives)
         }
     }
 
+    /// The newest backup tasks of all nodes that answer, newest first.
+    private func vzdumpTasks() async throws -> [TaskListEntryDTO] {
+        let lists = await perNode(try await onlineNodes()) { PVEEndpoints.Node.tasks($0, type: "vzdump", limit: 50) }
+        return lists.values.compactMap { try? $0.get() }.joined().sorted { ($0.starttime ?? 0) > ($1.starttime ?? 0) }
+    }
+
+    /// Task ID → ID of the job it belongs to. Tasks of no job, such as a backup of a single guest, are left out.
+    private func owners(of tasks: [TaskListEntryDTO], jobs: [BackupJobDTO]) async -> [String: String] {
+        let recent = tasks.prefix(32)
+        let connection = connection
+        await withTaskGroup(of: (String, VzdumpCommand?).self) { group in
+            for task in recent {
+                guard let upid = task.upid, let node = task.node ?? PVEUPID(upid).node, startedRuns[upid] == nil, commands[upid] == nil else { continue }
+                group.addTask {
+                    let lines = try? await connection.call(PVEEndpoints.Node.taskLog(node, upid: upid, start: 0, limit: 10))
+                    return (upid, VzdumpCommand(log: (lines ?? []).compactMap(\.t)))
+                }
+            }
+            for await (upid, command) in group { commands[upid] = command }
+        }
+        var owners: [String: String] = [:]
+        for task in recent {
+            guard let upid = task.upid else { continue }
+            owners[upid] = startedRuns[upid] ?? commands[upid]?.job(in: jobs, node: task.node)?.id
+        }
+        return owners
+    }
+
     /// Start: runs the job's settings through `vzdump` on its node (or this one). Cancel: stops the running
-    /// vzdump task. Both return once Proxmox accepted the request.
+    /// tasks of this job, and only those. Both return once Proxmox accepted the request.
     public func perform(_ control: BackupControl, backup id: String) async throws {
         try await write(.backupControl) {
             switch control {
@@ -367,17 +396,22 @@ public actor ProxmoxBackend: ProxmoxHost {
                 let job = try await self.connection.call(PVEEndpoints.Cluster.backupJob(id))
                 // Each node only backs up its own guests, so a job for all nodes has to start on every one of them.
                 let nodes = if let node = job.node { [node] } else { try await self.onlineNodes() }
+                var hasStarted = false
                 for node in nodes {
-                    _ = try await self.connection.call(PVEEndpoints.Node.vzdump(node, params: job.replayParameters))
+                    let task = try await self.connection.call(PVEEndpoints.Node.vzdump(node, params: job.replayParameters))
+                    // "OK" from a node that has none of the guests.
+                    guard task.value.hasPrefix("UPID:") else { continue }
+                    self.startedRuns[task.value] = id
+                    hasStarted = true
                 }
+                if !hasStarted { throw PVEError.taskFailed(String(localized: "None of the guests of this job is on a node that is online.")) }
             case .cancel:
-                for node in try await self.onlineNodes() {
-                    let tasks = (try? await self.connection.call(PVEEndpoints.Node.tasks(node, type: "vzdump", limit: 20))) ?? []
-                    for task in tasks where task.isRunning {
-                        if let upid = task.upid {
-                            _ = try await self.connection.call(PVEEndpoints.Node.stopTask(node, upid: upid))
-                        }
-                    }
+                let running = try await self.vzdumpTasks().filter(\.isRunning)
+                let owners = await self.owners(of: running, jobs: try await self.connection.call(PVEEndpoints.Cluster.backupJobs))
+                let own = running.compactMap(\.upid).filter { owners[$0] == id }
+                if own.isEmpty { throw PVEError.taskFailed(String(localized: "This backup is no longer running.")) }
+                for upid in own {
+                    _ = try await self.connection.call(PVEEndpoints.Node.stopTask(try self.node(of: upid), upid: upid))
                 }
             }
         }

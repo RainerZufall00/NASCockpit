@@ -252,7 +252,9 @@ A second adapter (`ProxmoxBackend`) behind the same `ServerBackend` protocol. Ad
   network throughput from `rrddata`.
 - Backups: vzdump jobs (`/cluster/backup`) with schedule, next run and the last result taken from the
   vzdump task history of the node(s); "Back Up Now" replays the job's settings through `/nodes/{node}/vzdump`,
-  "Cancel" stops the running vzdump task. A job without a fixed node starts on every online node, because each node only
+  "Cancel" stops the running task of this job only. Proxmox does not say which job a task belongs to, so the app reads the
+  command from the first lines of each task's log and compares guests, storage and settings (`VzdumpCommand`). A task
+  that fits no job, such as a backup of a single guest, only shows up in the task list. A job without a fixed node starts on every online node, because each node only
   backs up its own guests. `job-id` is left out: Proxmox accepts it from `root@pam` only. The backup log is the vzdump
   task list.
 - Backups of one guest: the content of every storage that accepts backups (`/nodes/{node}/storage/{storage}/content`

@@ -204,22 +204,18 @@ enum PVEMapping {
 
     // MARK: Backups
 
-    /// One `BackupTask` per vzdump job. The last run is the newest vzdump task that fits the job
-    /// (same node when the job is bound to one; task ID empty or one of the job's guests).
-    static func backupTasks(jobs: [BackupJobDTO], tasks: [TaskListEntryDTO], archives: [ContentDTO]) -> [BackupTask] {
+    /// One `BackupTask` per vzdump job. `owners`: task ID → job ID, see `VzdumpCommand`.
+    static func backupTasks(jobs: [BackupJobDTO], tasks: [TaskListEntryDTO], owners: [String: String], archives: [ContentDTO]) -> [BackupTask] {
         let finished = tasks.filter { !$0.isRunning }.sorted { ($0.starttime ?? 0) > ($1.starttime ?? 0) }
         let running = tasks.filter(\.isRunning)
         return jobs.map { job in
             let vmids = job.vmids
-            func fits(_ task: TaskListEntryDTO) -> Bool {
-                if let node = job.node, let taskNode = task.node, node != taskNode { return false }
-                guard let id = task.id, !id.isEmpty, let vmid = Int(id) else { return true }
-                return job.backsUpAll || vmids.contains(vmid)
-            }
-            let last = finished.first(where: fits)
-            let current = running.first(where: fits)
+            func isOwn(_ task: TaskListEntryDTO) -> Bool { task.upid.flatMap { owners[$0] } == job.id }
+            let last = finished.first(where: isOwn)
+            let current = running.first(where: isOwn)
+            // For a run that is no longer in the task list.
             let newestArchive = archives
-                .filter { job.backsUpAll || $0.vmid.map(vmids.contains) ?? false }
+                .filter { $0.volid?.hasPrefix("\(job.storage ?? ""):") == true && (job.backsUpAll || $0.vmid.map(vmids.contains) ?? false) }
                 .compactMap(\.ctime).max().map { Date(timeIntervalSince1970: $0) }
             let lastRun = last?.starttime.map { Date(timeIntervalSince1970: $0) }
             let name: String = {
@@ -234,7 +230,7 @@ enum PVEMapping {
                 destination: .other(job.storage ?? ""),
                 activity: current != nil ? .running(progress: nil) : (job.enabled ? .idle : .suspended),
                 lastResult: last?.result,
-                lastBackup: [lastRun, newestArchive].compactMap { $0 }.max(),
+                lastBackup: lastRun ?? newestArchive,
                 nextBackup: job.enabled ? job.nextRun : nil,
                 lastTaskID: (current ?? last)?.upid
             )

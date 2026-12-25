@@ -106,7 +106,7 @@ https://github.com/RainerZufall00/NASCockpit
 https://rainerzufall00.github.io/NASCockpit/privacy#deutsch
 ```
 
-### Neuerungen in dieser Version (1857/4000) – erst ab dem zweiten Update
+### Neuerungen in dieser Version (1959/4000) – erst ab dem zweiten Update
 
 ```text
 NEU: PROXMOX BACKUP SERVER
@@ -125,6 +125,7 @@ PROXMOX VE
 • Alle Aufgaben des Clusters mit vollständigem Protokoll; laufende Aufgaben abbrechen.
 • Snapshots, Backups und Aufgaben direkt aus der Liste öffnen: Gast gedrückt halten.
 • „Jetzt sichern“ für Backup-Jobs klappt auch mit API-Token und startet im Cluster auf allen Knoten.
+• Jeder Backup-Job zeigt nur noch seinen eigenen letzten Lauf, und „Abbrechen“ stoppt nur diesen Job.
 • Hinweis, wenn der Host nach einem Kernel-Update neu starten muss.
 • Anleitung mit direkten Links, um statt root einen eigenen Benutzer mit API-Token zu verwenden.
 
@@ -231,7 +232,7 @@ https://github.com/RainerZufall00/NASCockpit
 https://rainerzufall00.github.io/NASCockpit/privacy
 ```
 
-### What's New in This Version (1727/4000) – only from the second version on
+### What's New in This Version (1807/4000) – only from the second version on
 
 ```text
 NEW: PROXMOX BACKUP SERVER
@@ -250,6 +251,7 @@ PROXMOX VE
 • All tasks of the cluster with their full log; stop running tasks.
 • Open snapshots, backups and tasks straight from the list: touch and hold a guest.
 • Back Up Now for backup jobs also works with an API token, and starts on every node of a cluster.
+• Every backup job shows only its own last run, and Cancel stops only that job.
 • A hint when the host needs a restart after a kernel update.
 • A guide with direct links for using a dedicated user with an API token instead of root.
 

@@ -14,6 +14,7 @@ PROXMOX VE
 • All tasks of the cluster with their full log; stop running tasks.
 • Open snapshots, backups and tasks straight from the list: touch and hold a guest.
 • Back Up Now for backup jobs also works with an API token, and starts on every node of a cluster.
+• Every backup job shows only its own last run, and Cancel stops only that job.
 • A hint when the host needs a restart after a kernel update.
 • A guide with direct links for using a dedicated user with an API token instead of root.
 

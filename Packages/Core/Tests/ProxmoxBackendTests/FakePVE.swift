@@ -50,6 +50,13 @@ final class FakePVE: HTTPTransport, Sendable {
         var responses: [String: Data] = [:]
         /// What every task has written so far.
         var taskLog: [String] = []
+        /// Logs of single tasks by the start of their ID. The defaults belong to the fixture "tasks": two runs of the
+        /// job "Daily to NAS" and one manual backup of guest 100.
+        var taskLogs: [String: [String]] = [
+            "UPID:pve:000A1B2C": ["INFO: starting new backup job: vzdump 100 101 --quiet 1 --storage nas-backup --mode snapshot"],
+            "UPID:pve:000A1B2B": ["INFO: starting new backup job: vzdump 100 101 --mode snapshot --storage nas-backup"],
+            "UPID:pve:000A1B2A": ["INFO: starting new backup job: vzdump 100 --mode snapshot --storage nas-backup"],
+        ]
     }
 
     struct State: Sendable {
@@ -201,7 +208,8 @@ final class FakePVE: HTTPTransport, Sendable {
                 return .ok(Fixture.json(["data": body]))
             case _ where key.hasPrefix("GET nodes/pve/tasks/UPID") && key.hasSuffix("/log"):
                 // Like Proxmox: `start` is an offset from 0, the lines count from 1, and an empty log has one line.
-                let lines = state.config.taskLog
+                let upid = key.split(separator: "/").dropFirst(3).first.map(String.init) ?? ""
+                let lines = state.config.taskLogs.first { upid.hasPrefix($0.key) && state.config.taskLog.isEmpty }?.value ?? state.config.taskLog
                 let start = Int(params["start"] ?? "") ?? 0, limit = Int(params["limit"] ?? "") ?? 50
                 let page = lines.enumerated().dropFirst(start).prefix(limit).map { ["n": $0.offset + 1, "t": $0.element] as [String: Any] }
                 return .ok(Fixture.json(["data": lines.isEmpty ? [["n": 1, "t": "no content"]] : page, "total": max(1, lines.count)]))
