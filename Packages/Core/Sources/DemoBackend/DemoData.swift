@@ -170,13 +170,13 @@ public enum DemoData {
             ],
             systemUpdate: nil,
             isOffline: false,
-            capabilities: [.dashboard, .vms, .guestSnapshots, .guestBackups, .backup, .backupLogs, .logs, .settings, .power],
+            capabilities: [.dashboard, .vms, .guestSnapshots, .guestBackups, .guestConsole, .backup, .backupLogs, .logs, .settings, .power],
             guests: [
                 VirtualGuest(id: "qemu/100", vmid: 100, name: "homeassistant", node: "pve", kind: .virtualMachine, status: .running, cpuLoad: 0.06, cores: 2, memoryBytes: 1_900 * 1_048_576, maxMemoryBytes: 4 * gib, maxDiskBytes: 32 * 1_000_000_000, uptime: 1_900_000, tags: ["smarthome"]),
                 VirtualGuest(id: "qemu/101", vmid: 101, name: "win11-test", node: "pve", kind: .virtualMachine, status: .stopped, cores: 4, maxMemoryBytes: 8 * gib, maxDiskBytes: 120 * 1_000_000_000),
                 VirtualGuest(id: "qemu/102", vmid: 102, name: "truenas", node: "pve", kind: .virtualMachine, status: .running, cpuLoad: 0.12, cores: 4, memoryBytes: 14 * gib, maxMemoryBytes: 16 * gib, maxDiskBytes: 64 * 1_000_000_000, uptime: 2_300_000, tags: ["storage"]),
                 VirtualGuest(id: "qemu/900", vmid: 900, name: "debian-12-template", node: "pve", kind: .virtualMachine, status: .stopped, cores: 1, maxMemoryBytes: 2 * gib, isTemplate: true),
-                VirtualGuest(id: "lxc/200", vmid: 200, name: "pihole", node: "pve", kind: .container, status: .running, cpuLoad: 0.01, cores: 1, memoryBytes: 180 * 1_048_576, maxMemoryBytes: 512 * 1_048_576, maxDiskBytes: 8 * 1_000_000_000, uptime: 2_340_000, tags: ["network"]),
+                VirtualGuest(id: "lxc/200", vmid: 200, name: "pihole", node: "pve", kind: .container, status: .running, cpuLoad: 0.01, cores: 1, memoryBytes: 180 * 1_048_576, maxMemoryBytes: 512 * 1_048_576, maxDiskBytes: 8 * 1_000_000_000, uptime: 2_340_000, tags: ["community-script", "network"]),
                 VirtualGuest(id: "lxc/201", vmid: 201, name: "nginx-proxy", node: "pve", kind: .container, status: .running, cpuLoad: 0.02, cores: 2, memoryBytes: 310 * 1_048_576, maxMemoryBytes: 1 * gib, maxDiskBytes: 8 * 1_000_000_000, uptime: 2_340_000, tags: ["network"]),
                 VirtualGuest(id: "lxc/202", vmid: 202, name: "paperless", node: "pve", kind: .container, status: .stopped, cores: 2, maxMemoryBytes: 2 * gib, maxDiskBytes: 40 * 1_000_000_000),
             ]

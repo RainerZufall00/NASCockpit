@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>All your Synology NAS, Proxmox hosts and Proxmox Backup Servers – and all their updates – in one native app.</b><br>
-  iPhone &amp; iPad · iOS 26 · Swift 6 &amp; SwiftUI · no tracking · no third-party dependencies
+  iPhone &amp; iPad · iOS 26 · Swift 6 &amp; SwiftUI · no tracking · one open-source dependency
 </p>
 
 <p align="center">
@@ -60,6 +60,8 @@ written down instead of hidden.
 - Backups: *Back Up Now* for a single guest (storage and mode) or a whole vzdump job, existing backups per guest
 - Tasks of all nodes with their full log, stop a running one; host updates, *Restart needed* after a kernel update,
   journal and sign-in logs
+- *Console*: a terminal in every running container, inside the app and without SSH; *Update…* for containers of the
+  [Proxmox VE Helper-Scripts](https://community-scripts.org), with a snapshot first
 - *Open Shell* hands host or guest over to your terminal app (WebSSH, Termius, Blink, Prompt …)
 
 **Proxmox Backup Server**
@@ -90,7 +92,8 @@ against real hardware. Reports from your own DSM or PVE setup are very welcome �
 
 ## 🚀 Build it yourself
 
-You need Xcode 26 or later. There are no third-party dependencies.
+You need Xcode 26 or later. The only third-party dependency is [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm)
+(MIT), the terminal of the container console. Xcode fetches it and asks you once to trust its build plugin.
 
 ```bash
 git clone https://github.com/RainerZufall00/NASCockpit.git

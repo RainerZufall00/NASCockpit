@@ -87,6 +87,7 @@ struct SettingsView: View {
 
                 Section {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")
+                    NavigationLink("Acknowledgements") { AcknowledgementsView() }
                 } footer: {
                     Text("NAS Cockpit is an independent app and is not affiliated with or endorsed by Synology Inc.")
                 }

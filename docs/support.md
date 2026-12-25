@@ -54,6 +54,17 @@ The app looks for a task on the host that stopped the guest. A shutdown from ins
 the right `Sys.Audit` on the node, for example through the role `PVEAuditor`, the app only sees its own tasks. The
 notification can be turned off in the app's settings.
 
+**The console of a container stays closed or asks for a login.**
+Your account needs the right `VM.Console` on the container. With an API token this takes an up-to-date Proxmox VE 9;
+signing in with user name and password also works with older versions. The console shows what the container shows: those
+of the Helper-Scripts sign in by themselves if you set no password for them, others ask for user name and password.
+If the screen stays empty, tap it and press Return.
+
+**What does “Update…” do in a container?**
+It opens the console and types in `update`, the command the [Proxmox VE Helper-Scripts](https://community-scripts.org)
+put into their containers. You start it yourself. It downloads the current script from the internet and runs it as root in the
+container, so take the snapshot the app offers. The button appears for containers with the tag `community-script`.
+
 **How do I sign in to Proxmox Backup Server?**
 The same three ways. Create the API token under *Access Control → API Token* and then give it a role under
 *Permissions*, for example `Admin` on the path `/`: a new token has no rights of its own.
@@ -135,6 +146,18 @@ Wiederherstellen lässt sich ein Backup in der Weboberfläche von Proxmox.
 Die App sucht auf dem Host nach einer Aufgabe, die den Gast gestoppt hat. Beim Herunterfahren im Gast selbst gibt es
 keine, und ohne das Recht `Sys.Audit` auf dem Knoten, zum Beispiel über die Rolle `PVEAuditor`, sieht die App nur ihre
 eigenen Aufgaben. Die Mitteilung lässt sich in den Einstellungen der App abschalten.
+
+**Die Konsole eines Containers öffnet sich nicht oder fragt nach einer Anmeldung.**
+Dein Konto braucht das Recht `VM.Console` für den Container. Mit einem API-Token geht das nur mit einem aktuellen
+Proxmox VE 9, mit Benutzername und Passwort auch mit älteren Versionen. Die Konsole zeigt, was der Container zeigt: Die
+der Helper-Scripts melden sich selbst an, wenn du dort kein Passwort gesetzt hast, andere fragen nach Benutzername und
+Passwort. Bleibt der Bildschirm leer, tippe ihn an und drücke Return.
+
+**Was macht „Update…“ bei einem Container?**
+Es öffnet die Konsole und tippt `update` ein, den Befehl, den die
+[Proxmox VE Helper-Scripts](https://community-scripts.org) in ihren Containern anlegen. Starten musst du ihn selbst. Er
+lädt das aktuelle Skript aus dem Internet und führt es als root im Container aus. Nimm deshalb den Snapshot mit, den die
+App anbietet. Der Knopf erscheint bei Containern mit dem Tag `community-script`.
 
 **Wie melde ich mich beim Proxmox Backup Server an?**
 Auf denselben drei Wegen. Lege das API-Token unter *Access Control → API Token* an und gib ihm danach unter

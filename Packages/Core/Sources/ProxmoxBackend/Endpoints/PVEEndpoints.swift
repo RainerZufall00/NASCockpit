@@ -130,6 +130,13 @@ enum PVEEndpoints {
             "nodes/\(escape(guest.node))/\(guest.kind == .virtualMachine ? "qemu" : "lxc")/\(guest.vmid)"
         }
 
+        /// Starts the console on the host that answers, for a container on another node through SSH.
+        static func openConsole(_ guest: VirtualGuest) -> PVEEndpoint<ConsoleAccessDTO> {
+            PVEEndpoint(.post, "\(base(guest))/termproxy", timeout: 30)
+        }
+
+        static func consoleSocketPath(_ guest: VirtualGuest) -> String { "\(base(guest))/vncwebsocket" }
+
         static func snapshots(_ guest: VirtualGuest) -> PVEEndpoint<[SnapshotDTO]> {
             PVEEndpoint(.get, "\(base(guest))/snapshot", timeout: 15)
         }

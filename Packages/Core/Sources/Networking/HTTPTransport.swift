@@ -45,8 +45,15 @@ public struct HTTPDownload: Sendable {
     }
 }
 
+/// An open WebSocket. Errors are `TransportError`.
+public protocol WebSocketConnection: Sendable {
+    func send(_ data: Data) async throws
+    func receive() async throws -> Data
+    func close()
+}
+
 /// Sends HTTPS requests for exactly one server. Abstracted so the connection logic
-/// can be tested without a network, and so a WebSocket transport (TrueNAS) can be added later.
+/// can be tested without a network.
 public protocol HTTPTransport: Sendable {
     /// Returns the body of a 2xx response or throws `TransportError`.
     func send(_ request: URLRequest) async throws -> Data
@@ -57,6 +64,8 @@ public protocol HTTPTransport: Sendable {
     func download(_ request: URLRequest, progress: @escaping ProgressHandler) async throws -> HTTPDownload
     /// Sends the file as the request body without loading it into memory.
     func upload(_ request: URLRequest, body: URL, progress: @escaping ProgressHandler) async throws -> HTTPResponse
+    /// Connects in the background: a failure shows up in the first `send` or `receive`.
+    func openSocket(_ request: URLRequest) throws -> any WebSocketConnection
     /// The key the user trusted and, for a publicly trusted certificate, its name (see `PinningDelegate`).
     func updatePin(spki: String?, trustedName: String?)
     func invalidate()
@@ -72,6 +81,10 @@ extension HTTPTransport {
     }
 
     public func upload(_ request: URLRequest, body: URL, progress: @escaping ProgressHandler) async throws -> HTTPResponse {
+        throw TransportError.invalidRequest
+    }
+
+    public func openSocket(_ request: URLRequest) throws -> any WebSocketConnection {
         throw TransportError.invalidRequest
     }
 }

@@ -9,6 +9,8 @@ public final class PinnedTransport: HTTPTransport {
     private let session: URLSession
     /// Files take longer than the 5 minutes an API call may take. Same delegate, so the same certificate rules.
     private let transferSession: URLSession
+    /// A terminal may be silent for hours, which the other sessions would take for a dead connection.
+    private let socketSession: URLSession
 
     public init(pinnedSPKI: String?, trustedName: String? = nil, requestTimeout: TimeInterval = 10) {
         delegate = PinningDelegate(pinnedSPKI: pinnedSPKI, trustedName: trustedName)
@@ -23,11 +25,14 @@ public final class PinnedTransport: HTTPTransport {
         session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
         configuration.timeoutIntervalForResource = 24 * 60 * 60
         transferSession = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+        configuration.timeoutIntervalForRequest = 24 * 60 * 60
+        socketSession = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
     }
 
     deinit {
         session.invalidateAndCancel()
         transferSession.invalidateAndCancel()
+        socketSession.invalidateAndCancel()
     }
 
     public func updatePin(spki: String?, trustedName: String?) {
@@ -37,6 +42,7 @@ public final class PinnedTransport: HTTPTransport {
     public func invalidate() {
         session.invalidateAndCancel()
         transferSession.invalidateAndCancel()
+        socketSession.invalidateAndCancel()
     }
 
     public func send(_ request: URLRequest) async throws -> Data {
@@ -77,8 +83,21 @@ public final class PinnedTransport: HTTPTransport {
         }
     }
 
+    /// Same delegate, so the same certificate rules as for every other request.
+    public func openSocket(_ request: URLRequest) throws -> any WebSocketConnection {
+        guard let url = request.url, url.scheme?.lowercased() == "https",
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw TransportError.invalidRequest }
+        components.scheme = "wss"
+        var socketRequest = request
+        socketRequest.url = components.url
+        socketRequest.timeoutInterval = 24 * 60 * 60
+        let task = socketSession.webSocketTask(with: socketRequest)
+        task.resume()
+        return PinnedSocket(task: task, request: request, transport: self)
+    }
+
     /// Address check before and certificate errors after any request.
-    private func checked<T: Sendable>(_ request: URLRequest, _ body: () async throws -> T) async throws -> T {
+    fileprivate func checked<T: Sendable>(_ request: URLRequest, _ body: () async throws -> T) async throws -> T {
         guard let url = request.url, let scheme = url.scheme?.lowercased(), let host = url.host() else {
             throw TransportError.invalidRequest
         }
@@ -108,6 +127,51 @@ public final class PinnedTransport: HTTPTransport {
         case .timedOut: return .timeout
         case .cancelled: return .cancelled
         default: return .unreachable
+        }
+    }
+}
+
+private final class PinnedSocket: WebSocketConnection {
+    private let task: URLSessionWebSocketTask
+    private let request: URLRequest
+    /// Kept alive: the session ends with it.
+    private let transport: PinnedTransport
+
+    init(task: URLSessionWebSocketTask, request: URLRequest, transport: PinnedTransport) {
+        self.task = task
+        self.request = request
+        self.transport = transport
+    }
+
+    func send(_ data: Data) async throws {
+        try await run { try await self.task.send(.data(data)) }
+    }
+
+    func receive() async throws -> Data {
+        try await run {
+            switch try await self.task.receive() {
+            case .data(let data): data
+            case .string(let text): Data(text.utf8)
+            @unknown default: Data()
+            }
+        }
+    }
+
+    func close() {
+        task.cancel(with: .normalClosure, reason: nil)
+    }
+
+    private func run<T: Sendable>(_ body: () async throws -> T) async throws -> T {
+        try await transport.checked(request) {
+            do {
+                return try await body()
+            } catch {
+                // The server answered, but not with a WebSocket.
+                if let response = task.response as? HTTPURLResponse, response.statusCode >= 400 {
+                    throw TransportError.httpStatus(response.statusCode)
+                }
+                throw error
+            }
         }
     }
 }

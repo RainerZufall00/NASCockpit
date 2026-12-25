@@ -21,7 +21,7 @@ PROXMOX VE
 • VMs und Container im ganzen Cluster: starten, herunterfahren, stoppen, neu starten, Snapshots.
 • Einzelne Gäste oder ganze Backup-Jobs sofort sichern, vorhandene Backups ansehen.
 • Aufgaben mit vollständigem Protokoll, Host-Updates mit Hinweis auf einen nötigen Neustart, Journal.
-• „Shell öffnen“ übergibt Host oder Gast an deine Terminal-App, etwa WebSSH, Termius, Blink oder Prompt.
+• Konsole für Container direkt in der App, ohne SSH. Host und VMs öffnen sich in deiner Terminal-App.
 
 PROXMOX BACKUP SERVER
 • Datastores mit Belegung, vorhandene Backups und ihr Prüfstatus.

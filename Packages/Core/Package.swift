@@ -36,6 +36,11 @@ let package = Package(
         // What the widget extension needs: the status cache and the shared look. No networking, no Keychain.
         .library(name: "WidgetModules", targets: ["Domain", "Persistence", "DesignSystem"]),
     ],
+    dependencies: [
+        // The terminal of the container console. Version 1.21.0, pinned to its commit: a tag could be moved, and the
+        // package runs a build tool on the Mac that signs the app.
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm", revision: "222bb3b8dfeeb64ebc37873f5564e5fd241fcbb5"),
+    ],
     targets: [
         // Platform-neutral models and protocols. Knows nothing about DSM.
         .target(name: "Domain"),
@@ -74,7 +79,10 @@ let package = Package(
         // The NAS's own notifications, across all NAS.
         .target(name: "InboxFeature", dependencies: ["Domain", "DesignSystem", "DemoBackend"]),
         // Proxmox: virtual machines and containers. Reuses the log list for their tasks.
-        .target(name: "VirtualMachinesFeature", dependencies: ["Domain", "DesignSystem", "DemoBackend", "LogsFeature"]),
+        .target(
+            name: "VirtualMachinesFeature",
+            dependencies: ["Domain", "DesignSystem", "DemoBackend", "LogsFeature", .product(name: "SwiftTerm", package: "SwiftTerm")]
+        ),
         // DSM Security Advisor: results of the last scan (read-only).
         .target(name: "SecurityAdvisorFeature", dependencies: ["Domain", "DesignSystem", "DemoBackend"]),
 

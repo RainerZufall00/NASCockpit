@@ -50,7 +50,7 @@ public actor ProxmoxBackend: ProxmoxHost {
     }
 
     /// Everything a Proxmox host offers in this app. Fixed: the API has no feature catalog.
-    public static let capabilitySet: Set<Capability> = [.dashboard, .vms, .guestSnapshots, .guestBackups, .backup, .backupLogs, .logs, .settings, .power]
+    public static let capabilitySet: Set<Capability> = [.dashboard, .vms, .guestSnapshots, .guestBackups, .guestConsole, .backup, .backupLogs, .logs, .settings, .power]
 
     public func capabilities() async -> Set<Capability> {
         await connection.state.isConnected ? Self.capabilitySet : []
@@ -228,6 +228,22 @@ public actor ProxmoxBackend: ProxmoxHost {
 
     public func deleteSnapshot(_ snapshot: String, of guest: VirtualGuest, progress: @escaping ProgressHandler) async throws {
         try await snapshotTask(PVEEndpoints.Guest.deleteSnapshot(guest, snapshot: snapshot), progress: progress)
+    }
+
+    public func openConsole(of guest: VirtualGuest, columns: Int, rows: Int) async throws -> any ConsoleSession {
+        guard guest.kind == .container else { throw BackendError.notSupported }
+        return try await read {
+            let access: ConsoleAccessDTO
+            do {
+                access = try await self.connection.call(PVEEndpoints.Guest.openConsole(guest))
+            } catch PVEError.permissionDenied {
+                throw PVEError.taskFailed(String(localized: "Your account needs the privilege VM.Console on this container."))
+            }
+            let socket = try await self.connection.openSocket(
+                PVEEndpoints.Guest.consoleSocketPath(guest), params: ["port": access.port.stringValue, "vncticket": access.ticket]
+            )
+            return try await PVEConsole.open(socket, user: access.user, ticket: access.ticket, columns: columns, rows: rows)
+        }
     }
 
     private func snapshotTask(_ endpoint: PVEEndpoint<PVEUPID>, progress: @escaping ProgressHandler) async throws {

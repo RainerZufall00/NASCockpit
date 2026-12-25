@@ -8,7 +8,7 @@ HOW TO TEST (no credentials needed)
 2. The overview "All NAS" shows five fictional servers: three Synology NAS (one of them unreachable on purpose), one Proxmox host and one Proxmox Backup Server.
 3. Tap "Updates" in the sidebar to see all updates across servers; select some and tap "Update" (simulated).
 4. Tap "Home NAS" for its sections: Dashboard, Packages, Containers, File Station, Hyper Backup, Logs and Control Panel.
-5. Tap "Proxmox Lab" and "VMs & Containers" to start or stop a guest (simulated).
+5. Tap "Proxmox Lab" and "VMs & Containers" to start or stop a guest (simulated). Open the running container "pihole" and tap "Console" for a terminal with a simulated shell; type "help".
 6. Tap "Backup Server" to see datastores, backups and jobs of a Proxmox Backup Server.
 7. Destructive actions (restart, shut down, delete) ask for Face ID first; in the simulator use Features → Face ID → Matching Face.
 8. "Exit Demo" (top right) returns to the welcome screen.
@@ -26,7 +26,8 @@ EXTERNAL SERVICES
 - Background App Refresh to check the servers and post local notifications.
 - Continued processing (BGContinuedProcessingTask): file transfers and package updates the user has started go on while another app is in front, shown as a Live Activity.
 - "Open Shell" opens a third-party terminal app chosen by the user via its URL scheme.
-No analytics, ads, tracking or third-party SDKs.
+- "Console" shows a terminal session of a container on the user's own Proxmox VE server. All commands run on that server; the app downloads and runs no code. It uses the open-source terminal view SwiftTerm (MIT license), which has no network access of its own.
+No analytics, ads, tracking or third-party SDKs that collect data.
 
 THIRD-PARTY TRADEMARKS
 NAS Cockpit is an independent app and says so on the welcome screen and in the description. It is not affiliated with Synology Inc. or Proxmox Server Solutions GmbH. It uses the public web APIs of DSM, Proxmox VE and Proxmox Backup Server that these products offer to clients. Screenshots show fictional demo servers.

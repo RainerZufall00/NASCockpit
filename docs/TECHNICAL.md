@@ -285,6 +285,16 @@ A second adapter (`ProxmoxBackend`) behind the same `ServerBackend` protocol. Ad
   to an external terminal app (WebSSH, Termius, Blink, Prompt …). Settings → Terminal App sets user, port
   and the link template for apps with their own scheme. Guest addresses come from the QEMU guest agent
   (VMs) or the container's interfaces.
+- Console (containers): `POST …/lxc/{vmid}/termproxy` returns a ticket and a port, `…/vncwebsocket` with both opens the
+  WebSocket. First message `user:ticket\n`, answer `OK`; then `0:<bytes>:<data>` for input, `1:<columns>:<rows>:` for the
+  size and `2` every 30 s, raw terminal output comes back (`PVEConsole`, protocol read from the sources of `pve-xtermjs`
+  and `pve-container` 6.1, UNVERIFIED on a real host). Proxmox runs the session in `dtach`: it goes on without the app and
+  is shared with the web interface. The app disconnects when it goes to the background and asks for Face ID to connect
+  again. Needs `VM.Console`; API tokens need an up-to-date Proxmox VE 9. The page is pushed, not a full-screen cover, so the app's lock
+  screen lies above it. The terminal itself is SwiftTerm, used only in `ConsoleTerminal.swift`.
+- Update… (containers with the tag `community-script` or `proxmox-helper-scripts`): takes a snapshot if wanted, opens the
+  console and types `update` without Return. The session may already run another program, and only the user can see that;
+  they start the command with "Run".
 - Open via Host (containers): copies `pct enter <id>` to the clipboard and opens the Proxmox host in the
   terminal app; the user pastes the command after the login. No SSH server or password is needed in the
   container. On another cluster node the command becomes `ssh -t <node> pct enter <id>`, for a non-root

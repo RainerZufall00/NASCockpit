@@ -4,7 +4,8 @@ Thanks for helping! Bug reports, test results from real hardware and pull reques
 
 ## Building
 
-You need Xcode 26 or later. The project has no third-party dependencies.
+You need Xcode 26 or later. The only third-party dependency is SwiftTerm, the terminal of the
+container console; Xcode asks you once to trust its build plugin (`xcodebuild` needs `-skipPackagePluginValidation`).
 
 ```bash
 git clone https://github.com/RainerZufall00/NASCockpit.git
@@ -52,7 +53,8 @@ More detail on the architecture and on which endpoints are still unverified is i
 
 ## Guidelines
 
-- Keep the app free of third-party dependencies, trackers and analytics.
+- Keep the app free of trackers and analytics, and of third-party dependencies other than SwiftTerm. It is pinned to a
+  commit in `Packages/Core/Package.swift`; read the changes before moving to a newer one.
 - Never log or persist credentials outside the Keychain.
 - Destructive actions need a confirmation that names the action and the server, plus Face ID.
 - Run the tests before opening a pull request.

@@ -307,4 +307,15 @@ struct DemoProxmoxGuestTests {
         #expect(log.lines.last?.text == "TASK OK")
         #expect(!log.isRunning)
     }
+
+    @Test func demoConsoleAnswers() async throws {
+        let backend = MockBackend.preview(DemoData.proxmoxID)
+        let guest = try #require(try await backend.guests().first { $0.isHelperScript })
+        let session = try await backend.openConsole(of: guest, columns: 80, rows: 24)
+        session.send(Data("hostnamx\u{7f}e\r".utf8))
+        session.close()
+        var text = ""
+        for await data in session.output { text += String(decoding: data, as: UTF8.self) }
+        #expect(text.contains("\r\n\(guest.name)\r\n"))
+    }
 }

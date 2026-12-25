@@ -8,6 +8,8 @@ public enum Capability: String, Codable, Sendable, CaseIterable {
     case guestSnapshots
     /// Back up a single VM or container and list its backups (Proxmox).
     case guestBackups
+    /// Open a terminal in a container (Proxmox).
+    case guestConsole
     /// The NAS's own notification list.
     case notifications
     /// DSM Security Advisor: results of the last scan (read-only).

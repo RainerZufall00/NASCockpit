@@ -307,3 +307,10 @@ struct SnapshotDTO: Decodable, Sendable {
     let vmstate: PVEScalar?
     let parent: String?
 }
+
+/// `termproxy`: where the console listens and the ticket for it.
+struct ConsoleAccessDTO: Decodable, Sendable {
+    let user: String
+    let ticket: String
+    let port: PVEScalar
+}

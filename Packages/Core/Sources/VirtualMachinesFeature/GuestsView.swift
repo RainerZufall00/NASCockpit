@@ -250,7 +250,8 @@ public struct GuestsView: View {
         let actions = allowed && !busy ? GuestAction.available(for: guest) : []
         let areas = GuestPage.Area.available(for: guest, model.capabilities)
         return NavigationLink {
-            GuestDetailView(backend: model.backend, guest: guest, serverName: model.serverName, actions: actions, areas: areas, shellHost: shellHost, run: run)
+            GuestDetailView(backend: model.backend, guest: guest, serverName: model.serverName, actions: actions, areas: areas,
+                            hasConsole: model.capabilities.contains(.guestConsole) && guest.kind == .container, shellHost: shellHost, run: run)
         } label: {
             GuestRow(guest: guest, operation: operation)
         }
@@ -390,12 +391,15 @@ struct GuestDetailView: View {
     let serverName: String
     let actions: [GuestAction]
     let areas: [GuestPage.Area]
+    let hasConsole: Bool
     var shellHost: String?
     let run: (PendingGuestAction) -> Void
 
     @State private var addresses: [String]?
     // The list's dialog sits on a row that is off screen while this page is shown: ask here.
     @State private var pending: PendingGuestAction?
+    @State private var console: GuestConsoleModel?
+    @Environment(OperationCenter.self) private var center
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -455,6 +459,9 @@ struct GuestDetailView: View {
             }
             if guest.status.isRunning {
                 Section {
+                    if hasConsole {
+                        ConsoleButtons(guest: guest, canTakeSnapshot: areas.contains(.snapshots), open: openConsole)
+                    }
                     if guest.kind == .container, let shellHost {
                         HostShellRow(guest: guest, host: shellHost, backend: backend, openURL: openURL)
                         HostShellExplanation(guest: guest, host: shellHost)
@@ -463,7 +470,9 @@ struct GuestDetailView: View {
                 } header: {
                     Text("Shell")
                 } footer: {
-                    if guest.kind == .container, shellHost != nil {
+                    if hasConsole {
+                        Text("“Console” is a shell inside the app. It needs no SSH server, and no password if the container signs in by itself, like those of the Helper-Scripts. “Open via Host” and the address buttons use your terminal app.")
+                    } else if guest.kind == .container, shellHost != nil {
                         Text("“Open via Host” works without an SSH server in the container. The address buttons connect to the container directly and need one.")
                     } else if addresses?.isEmpty == true {
                         Text(guest.kind == .virtualMachine
@@ -494,6 +503,15 @@ struct GuestDetailView: View {
         }
         .navigationTitle(guest.name)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $console) { GuestConsoleView(model: $0) }
+    }
+
+    /// A root shell: Face ID or passcode first.
+    private func openConsole(_ command: String?, _ takesSnapshot: Bool) {
+        Task {
+            guard await center.authorize(GuestConsoleModel.authorizationReason(guest, on: serverName)) else { return }
+            console = GuestConsoleModel(backend: backend, guest: guest, serverName: serverName, command: command, takesSnapshot: takesSnapshot)
+        }
     }
 }
 

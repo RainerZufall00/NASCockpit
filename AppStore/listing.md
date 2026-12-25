@@ -29,7 +29,7 @@ Dein Homelab auf einen Blick
 Neu: Proxmox Backup Server. Status, Updates, Container, VMs und Backups deiner Synology-NAS und Proxmox-Hosts in einer App. Ohne Konto, ohne Tracking, ohne Relay.
 ```
 
-### Beschreibung (3936/4000)
+### Beschreibung (3933/4000)
 
 ```text
 NAS Cockpit bringt alle deine Synology-NAS und Proxmox-Hosts in eine native App für iPhone und iPad. Statt dich bei jeder Weboberfläche einzeln anzumelden und auf dem Touchscreen herumzuzoomen, siehst du auf einen Blick, was läuft, was ein Update braucht und welches Backup fehlgeschlagen ist.
@@ -55,7 +55,7 @@ PROXMOX VE
 • VMs und Container im ganzen Cluster: starten, herunterfahren, stoppen, neu starten, Snapshots.
 • Einzelne Gäste oder ganze Backup-Jobs sofort sichern, vorhandene Backups ansehen.
 • Aufgaben mit vollständigem Protokoll, Host-Updates mit Hinweis auf einen nötigen Neustart, Journal.
-• „Shell öffnen“ übergibt Host oder Gast an deine Terminal-App, etwa WebSSH, Termius, Blink oder Prompt.
+• Konsole für Container direkt in der App, ohne SSH. Host und VMs öffnen sich in deiner Terminal-App.
 
 PROXMOX BACKUP SERVER
 • Datastores mit Belegung, vorhandene Backups und ihr Prüfstatus.
@@ -106,7 +106,7 @@ https://github.com/RainerZufall00/NASCockpit
 https://rainerzufall00.github.io/NASCockpit/privacy#deutsch
 ```
 
-### Neuerungen in dieser Version (1959/4000) – erst ab dem zweiten Update
+### Neuerungen in dieser Version (2111/4000) – erst ab dem zweiten Update
 
 ```text
 NEU: PROXMOX BACKUP SERVER
@@ -121,6 +121,8 @@ SYNOLOGY
 • Container Manager: Ports, Ordner und Variablen je Container, Netzwerke, Images laden und aufräumen.
 
 PROXMOX VE
+• Konsole für Container direkt in der App, ohne SSH und ohne Terminal-App.
+• Container der Helper-Scripts aktualisieren, auf Wunsch mit Snapshot davor.
 • Einzelne VMs und Container sofort sichern, Speicher und Modus wählbar, und ihre vorhandenen Backups ansehen.
 • Alle Aufgaben des Clusters mit vollständigem Protokoll; laufende Aufgaben abbrechen.
 • Snapshots, Backups und Aufgaben direkt aus der Liste öffnen: Gast gedrückt halten.
@@ -156,7 +158,7 @@ Your homelab at a glance
 New: Proxmox Backup Server. Status, updates, containers, VMs and backups of your Synology NAS and Proxmox hosts in one app. No account, no tracking, no relay.
 ```
 
-### Description (3541/4000)
+### Description (3533/4000)
 
 ```text
 NAS Cockpit brings every Synology NAS and Proxmox host you run into one native app for iPhone and iPad. Instead of signing in to each web interface and pinching and zooming on a touch screen, you see at a glance what's running, what needs an update and which backup failed.
@@ -182,7 +184,7 @@ PROXMOX VE
 • VMs and containers across the cluster: start, shut down, stop, reboot, snapshots.
 • Back up single guests or run whole backup jobs now, see existing backups.
 • Tasks with their full log, host updates with a hint when a restart is needed, journal.
-• Open Shell hands the host or guest over to your terminal app, such as WebSSH, Termius, Blink or Prompt.
+• A console for containers right in the app, without SSH. Host and VMs open in your terminal app.
 
 PROXMOX BACKUP SERVER
 • Datastores with their usage, existing backups and their verification state.
@@ -232,7 +234,7 @@ https://github.com/RainerZufall00/NASCockpit
 https://rainerzufall00.github.io/NASCockpit/privacy
 ```
 
-### What's New in This Version (1807/4000) – only from the second version on
+### What's New in This Version (1961/4000) – only from the second version on
 
 ```text
 NEW: PROXMOX BACKUP SERVER
@@ -247,6 +249,8 @@ SYNOLOGY
 • Container Manager: ports, folders and variables of each container, networks, pull and clean up images.
 
 PROXMOX VE
+• A console for containers right in the app, without SSH or a terminal app.
+• Update containers of the Helper-Scripts, with a snapshot first if you like.
 • Back up single VMs and containers right away, with a choice of storage and mode, and see their existing backups.
 • All tasks of the cluster with their full log; stop running tasks.
 • Open snapshots, backups and tasks straight from the list: touch and hold a guest.
@@ -264,7 +268,7 @@ FOR EVERY SERVER
 
 ## App Review Information
 
-### Notes (3193/4000)
+### Notes (3578/4000)
 
 ```text
 No account, no login to any service of ours, no user-generated content, no In-App Purchases. The app is a client for servers the user runs at home (Synology NAS, Proxmox VE, Proxmox Backup Server). Because reviewers have no such server, the app has a built-in demo with fictional servers.
@@ -277,7 +281,7 @@ HOW TO TEST (no credentials needed)
 2. The overview "All NAS" shows five fictional servers: three Synology NAS (one of them unreachable on purpose), one Proxmox host and one Proxmox Backup Server.
 3. Tap "Updates" in the sidebar to see all updates across servers; select some and tap "Update" (simulated).
 4. Tap "Home NAS" for its sections: Dashboard, Packages, Containers, File Station, Hyper Backup, Logs and Control Panel.
-5. Tap "Proxmox Lab" and "VMs & Containers" to start or stop a guest (simulated).
+5. Tap "Proxmox Lab" and "VMs & Containers" to start or stop a guest (simulated). Open the running container "pihole" and tap "Console" for a terminal with a simulated shell; type "help".
 6. Tap "Backup Server" to see datastores, backups and jobs of a Proxmox Backup Server.
 7. Destructive actions (restart, shut down, delete) ask for Face ID first; in the simulator use Features → Face ID → Matching Face.
 8. "Exit Demo" (top right) returns to the welcome screen.
@@ -295,7 +299,8 @@ EXTERNAL SERVICES
 - Background App Refresh to check the servers and post local notifications.
 - Continued processing (BGContinuedProcessingTask): file transfers and package updates the user has started go on while another app is in front, shown as a Live Activity.
 - "Open Shell" opens a third-party terminal app chosen by the user via its URL scheme.
-No analytics, ads, tracking or third-party SDKs.
+- "Console" shows a terminal session of a container on the user's own Proxmox VE server. All commands run on that server; the app downloads and runs no code. It uses the open-source terminal view SwiftTerm (MIT license), which has no network access of its own.
+No analytics, ads, tracking or third-party SDKs that collect data.
 
 THIRD-PARTY TRADEMARKS
 NAS Cockpit is an independent app and says so on the welcome screen and in the description. It is not affiliated with Synology Inc. or Proxmox Server Solutions GmbH. It uses the public web APIs of DSM, Proxmox VE and Proxmox Backup Server that these products offer to clients. Screenshots show fictional demo servers.

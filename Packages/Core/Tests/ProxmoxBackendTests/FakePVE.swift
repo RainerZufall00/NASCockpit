@@ -77,6 +77,16 @@ final class FakePVE: HTTPTransport, Sendable {
         state = Mutex(State(config: configuration))
     }
 
+    /// The console of every container.
+    let socket = FakeSocket()
+
+    func openSocket(_ request: URLRequest) throws -> any WebSocketConnection {
+        let path = String(request.url!.path().dropFirst("/api2/json/".count)).removingPercentEncoding ?? ""
+        let recorded = Recorded(host: request.url!.host()!, method: "SOCKET", path: path, params: PVERequestBuilder.parameters(of: request), headers: request.allHTTPHeaderFields ?? [:])
+        state.withLock { $0.requests.append(recorded) }
+        return socket
+    }
+
     var requests: [Recorded] { state.withLock { $0.requests } }
     var loginCount: Int { state.withLock { $0.logins } }
     var createdTokens: [String] { state.withLock { $0.createdTokens } }
@@ -287,6 +297,44 @@ final class FakePVE: HTTPTransport, Sendable {
         return issue(username)
     }
 
+}
+
+/// The server's end of a WebSocket, played by the test.
+final class FakeSocket: WebSocketConnection, Sendable {
+    private struct State {
+        var sent: [String] = []
+        var incoming: [Data] = []
+        var isClosed = false
+    }
+
+    private let state = Mutex(State())
+
+    /// Everything the app sent, in order.
+    var sent: [String] { state.withLock { $0.sent } }
+    var isClosed: Bool { state.withLock { $0.isClosed } }
+
+    func answer(_ text: String) { state.withLock { $0.incoming.append(Data(text.utf8)) } }
+
+    func send(_ data: Data) async throws {
+        try state.withLock {
+            if $0.isClosed { throw TransportError.unreachable }
+            $0.sent.append(String(decoding: data, as: UTF8.self))
+        }
+    }
+
+    func receive() async throws -> Data {
+        while true {
+            let next: Data? = try state.withLock {
+                if !$0.incoming.isEmpty { return $0.incoming.removeFirst() }
+                if $0.isClosed { throw TransportError.unreachable }
+                return nil
+            }
+            if let next { return next }
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+    }
+
+    func close() { state.withLock { $0.isClosed = true } }
 }
 
 enum FetchOutcome {

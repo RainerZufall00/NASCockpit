@@ -75,6 +75,8 @@ public protocol ServerBackend: Actor {
     func backups(of guest: VirtualGuest) async throws -> GuestBackupOverview
     /// Returns once the host accepted the request; the backup keeps running there.
     func backUp(_ guest: VirtualGuest, options: GuestBackupOptions) async throws
+    /// A terminal in a running container. Returns once the host accepted the sign-in to it.
+    func openConsole(of guest: VirtualGuest, columns: Int, rows: Int) async throws -> any ConsoleSession
     func clusterNodes() async throws -> [ClusterNode]
     /// Which of these guests a task on the host stopped, moved or removed since then. The others went down by themselves.
     func explainedStops(of guests: [VirtualGuest], since: Date) async throws -> Set<VirtualGuest.ID>
@@ -190,6 +192,7 @@ public extension ServerBackend {
     }
     func rollback(_ guest: VirtualGuest, to snapshot: String, progress: @escaping ProgressHandler) async throws { throw BackendError.notSupported }
     func deleteSnapshot(_ snapshot: String, of guest: VirtualGuest, progress: @escaping ProgressHandler) async throws { throw BackendError.notSupported }
+    func openConsole(of guest: VirtualGuest, columns: Int, rows: Int) async throws -> any ConsoleSession { throw BackendError.notSupported }
     func securityReport() async throws -> SecurityScanReport { throw BackendError.notSupported }
     func startSecurityScan() async throws { throw BackendError.notSupported }
     func containerDetails(_ name: String) async throws -> ContainerDetails { throw BackendError.notSupported }

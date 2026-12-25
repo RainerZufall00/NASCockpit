@@ -21,7 +21,7 @@ PROXMOX VE
 • VMs and containers across the cluster: start, shut down, stop, reboot, snapshots.
 • Back up single guests or run whole backup jobs now, see existing backups.
 • Tasks with their full log, host updates with a hint when a restart is needed, journal.
-• Open Shell hands the host or guest over to your terminal app, such as WebSSH, Termius, Blink or Prompt.
+• A console for containers right in the app, without SSH. Host and VMs open in your terminal app.
 
 PROXMOX BACKUP SERVER
 • Datastores with their usage, existing backups and their verification state.

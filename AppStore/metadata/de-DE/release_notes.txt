@@ -10,6 +10,8 @@ SYNOLOGY
 • Container Manager: Ports, Ordner und Variablen je Container, Netzwerke, Images laden und aufräumen.
 
 PROXMOX VE
+• Konsole für Container direkt in der App, ohne SSH und ohne Terminal-App.
+• Container der Helper-Scripts aktualisieren, auf Wunsch mit Snapshot davor.
 • Einzelne VMs und Container sofort sichern, Speicher und Modus wählbar, und ihre vorhandenen Backups ansehen.
 • Alle Aufgaben des Clusters mit vollständigem Protokoll; laufende Aufgaben abbrechen.
 • Snapshots, Backups und Aufgaben direkt aus der Liste öffnen: Gast gedrückt halten.

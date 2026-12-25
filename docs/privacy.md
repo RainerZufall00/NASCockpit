@@ -1,6 +1,6 @@
 # Privacy Policy / Datenschutzerklärung – NAS Cockpit
 
-*Last updated / Stand: 24 December 2026*
+*Last updated / Stand: 25 December 2026*
 
 [English](#english) · [Deutsch](#deutsch)
 
@@ -16,7 +16,7 @@ Matthias Müller
 Email: feedback@mail.mueller.ad
 
 ### What the app does not do
-- No user account with the developer, no analytics, no advertising, no tracking, no third-party SDKs.
+- No user account with the developer, no analytics, no advertising, no tracking, no third-party SDKs that collect or send data.
 - No data is sent to the developer, unless you write to the developer yourself.
 - No Synology QuickConnect or other relay services. The app connects to your servers directly.
 
@@ -25,6 +25,7 @@ Email: feedback@mail.mueller.ad
 | Data | Recipient | When |
 |---|---|---|
 | Server address, user name, password or API token, two-factor codes, and the actions you take (for example installing an update or starting a VM) | **Your own Synology NAS, Proxmox VE server or Proxmox Backup Server** | When you connect, refresh or run an action |
+| What you type in the console of a container | **Your own Proxmox VE server**, which passes it on to the container | Only while a console is open |
 | Your sign-in with the OpenID Connect provider | The provider your Proxmox server is set up with, in the system browser | Only when you sign in with OpenID Connect |
 | Server profiles: name, addresses, port, user name, certificate fingerprint, Wake-on-LAN settings, colour and icon | **Your own private iCloud** (Apple CloudKit), with the sensitive fields end-to-end encrypted | When iCloud Sync is on (default; can be turned off in Settings) |
 | Wake-on-LAN packet with the server's MAC address | Your local network | Only when you tap *Wake Up* |
@@ -75,7 +76,7 @@ Matthias Müller
 E-Mail: feedback@mail.mueller.ad
 
 ### Was die App nicht tut
-- Kein Konto beim Entwickler, keine Analyse, keine Werbung, kein Tracking, keine Fremd-SDKs.
+- Kein Konto beim Entwickler, keine Analyse, keine Werbung, kein Tracking, keine Fremd-SDKs, die Daten erheben oder senden.
 - Es werden keine Daten an den Entwickler übertragen, außer du schreibst ihm selbst.
 - Kein Synology QuickConnect und keine anderen Relay-Dienste. Die App verbindet sich direkt mit deinen Servern.
 
@@ -84,6 +85,7 @@ E-Mail: feedback@mail.mueller.ad
 | Daten | Empfänger | Wann |
 |---|---|---|
 | Server-Adresse, Benutzername, Passwort oder API-Token, Zwei-Faktor-Codes und deine Aktionen (z. B. ein Update installieren oder eine VM starten) | **Dein eigenes Synology-NAS, dein Proxmox-VE-Server bzw. dein Proxmox Backup Server** | Beim Verbinden, Aktualisieren und Ausführen von Aktionen |
+| Was du in der Konsole eines Containers eingibst | **Dein eigener Proxmox-VE-Server**, der es an den Container weitergibt | Nur solange eine Konsole offen ist |
 | Deine Anmeldung beim OpenID-Connect-Anbieter | Der Anbieter, mit dem dein Proxmox-Server eingerichtet ist, im Browser des Systems | Nur wenn du dich über OpenID Connect anmeldest |
 | Serverprofile: Name, Adressen, Port, Benutzername, Fingerabdruck des Zertifikats, Wake-on-LAN-Einstellungen, Farbe und Symbol | **Deine eigene private iCloud** (Apple CloudKit), die sensiblen Felder Ende-zu-Ende-verschlüsselt | Wenn der iCloud-Sync an ist (Standard; in den Einstellungen abschaltbar) |
 | Wake-on-LAN-Paket mit der MAC-Adresse des Servers | Dein lokales Netzwerk | Nur wenn du auf *Wake Up* tippst |

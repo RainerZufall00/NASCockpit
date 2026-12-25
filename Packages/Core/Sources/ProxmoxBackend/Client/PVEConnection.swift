@@ -182,6 +182,19 @@ actor PVEConnection {
         }
     }
 
+    /// Opens a WebSocket at the address and with the sign-in of the last call.
+    func openSocket(_ path: String, params: [String: String]) throws -> any WebSocketConnection {
+        guard let activeAddress, let auth else { throw PVEError.notConnected }
+        var request = try PVERequestBuilder.request(address: activeAddress, method: .get, path: path, params: params, auth: auth, timeout: 15)
+        // As the web interface does; older versions insist on it.
+        request.setValue("binary", forHTTPHeaderField: "Sec-WebSocket-Protocol")
+        do {
+            return try transport.openSocket(request)
+        } catch let error as TransportError {
+            throw PVEError.transport(error)
+        }
+    }
+
     /// Polls a task until Proxmox reports it as stopped. Throws `taskFailed` with the exit status.
     func waitForTask(_ upid: PVEUPID, progress: @escaping ProgressHandler) async throws {
         let node: String

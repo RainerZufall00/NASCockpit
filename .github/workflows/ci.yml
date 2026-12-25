@@ -32,5 +32,5 @@ jobs:
         run: >
           xcodebuild -project NASCockpit.xcodeproj -scheme NASCockpit
           -destination 'generic/platform=iOS Simulator'
-          CODE_SIGNING_ALLOWED=NO -quiet
+          -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO -quiet
           build

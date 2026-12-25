@@ -17,6 +17,8 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 - [ ] Proxmox: Backup-Liste und "Back Up Now" mit echten Jobs, auch mit einem API-Token.
 - [ ] Proxmox: einen Gast sofort sichern, Backups je Gast, Aufgaben mit Protokoll, laufende Aufgabe abbrechen.
 - [ ] Proxmox: Mitteilung, wenn ein Gast ohne Aufgabe stoppt (z. B. `kill` des QEMU-Prozesses) oder ein Knoten ausfällt.
+- [ ] Proxmox: Konsole eines Containers, mit Passwort und mit API-Token, auch auf einem anderen Cluster-Knoten; Menüs der
+  Helper-Scripts bei "Update…"; Verhalten nach dem Wechsel in eine andere App.
 - [ ] Mitteilungen im Hintergrund auf dem iPhone (iOS entscheidet über den Zeitpunkt).
 - [ ] Sicherheitsberater: Status (`SYNO.Core.SecurityScan.Status` `system_get`) gegen DSM 7.2, auch während
   eines laufenden Scans (`sysProgress`, `startTime`, `runningItem`).
@@ -68,6 +70,7 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 - [x] **Neustart nach Kernel-Update**: Hinweis auf dem Dashboard und unter Updates, mit Mitteilung.
 - [x] **Backup pro Gast**: einen einzelnen Gast sofort sichern (`vzdump` mit `vmid`), Ziel-Speicher wählbar.
 - [x] **Vorhandene Backups** je Gast auflisten (Speicherinhalt `content=backup`), mit Größe und Notiz.
+- [x] **Konsole** für Container in der App, mit "Update…" für Container der Helper-Scripts.
 - [ ] **Speicher**: Zustand der ZFS-Pools, SMART-Werte der Laufwerke, Belegung je Speicher.
 - [x] **Aufgaben**: laufende und letzte Aufgaben mit Protokoll, wie unten in der Proxmox-Weboberfläche.
 - [ ] **Diagramme pro Gast**: Verlauf von CPU, RAM und Netzwerk (`rrddata` je Gast).
@@ -96,5 +99,5 @@ Das gehört an den Rechner und würde die App nur größer und angreifbarer mach
 - Cluster-Migration, HA-Regeln und Ceph.
 - Benutzer-, Gruppen- und Rechteverwaltung.
 - Freigabelinks der File Station. Die App ist ein Werkzeug für Admins, nicht für Nutzer.
-- Eine Konsole in der App. Shells öffnen sich in der Terminal-App der Wahl.
+- Eine Konsole für Proxmox-Host, VMs und Synology. Diese Shells öffnen sich in der Terminal-App der Wahl.
 - Deutsche Übersetzung der Oberfläche: vorerst nicht.
