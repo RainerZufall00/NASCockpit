@@ -217,7 +217,7 @@ enum PVEMapping {
                 return job.backsUpAll || vmids.contains(vmid)
             }
             let last = finished.first(where: fits)
-            let isRunning = running.contains(where: fits)
+            let current = running.first(where: fits)
             let newestArchive = archives
                 .filter { job.backsUpAll || $0.vmid.map(vmids.contains) ?? false }
                 .compactMap(\.ctime).max().map { Date(timeIntervalSince1970: $0) }
@@ -232,37 +232,150 @@ enum PVEMapping {
                 id: job.id,
                 name: name,
                 destination: .other(job.storage ?? ""),
-                activity: isRunning ? .running(progress: nil) : (job.enabled ? .idle : .suspended),
-                lastResult: last.map { $0.succeeded ? .success : .failed },
+                activity: current != nil ? .running(progress: nil) : (job.enabled ? .idle : .suspended),
+                lastResult: last?.result,
                 lastBackup: [lastRun, newestArchive].compactMap { $0 }.max(),
-                nextBackup: job.enabled ? job.nextRun : nil
+                nextBackup: job.enabled ? job.nextRun : nil,
+                lastTaskID: (current ?? last)?.upid
             )
         }
     }
 
-    static func backupLog(_ tasks: [TaskListEntryDTO], query: LogQuery) -> LogPage {
-        let entries = tasks.enumerated().map { index, task -> LogEntry in
-            let date = task.starttime.map { Date(timeIntervalSince1970: $0) }
-            let level: LogLevel = task.isRunning ? .info : task.succeeded ? .info : .error
-            var text: String
-            if task.isRunning {
-                text = String(localized: "Backup running")
-            } else if task.succeeded {
-                text = String(localized: "Backup finished successfully")
-            } else {
-                text = String(localized: "Backup failed: \(task.status ?? "")")
-            }
-            if let id = task.id, !id.isEmpty { text += " · " + String(localized: "guest \(id)") }
-            if let start = task.starttime, let end = task.endtime, end > start {
-                text += " · " + Duration.seconds(end - start).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
-            }
-            return LogEntry(id: query.offset + index, date: date, level: level, category: "vzdump", user: task.user, message: text)
+    /// Exit status of a task.
+    static func result(_ status: String) -> BackupResult {
+        let status = status.uppercased()
+        if status == "OK" { return .success }
+        if status.hasPrefix("WARNINGS") { return .partial }
+        // What a task writes when someone stops it.
+        if status.contains("INTERRUPTED BY SIGNAL") || status.contains("RECEIVED INTERRUPT") { return .cancelled }
+        return .failed
+    }
+
+    static func backupStorage(_ storage: StorageDTO) -> BackupStorage {
+        BackupStorage(name: storage.storage, totalBytes: storage.total ?? 0, freeBytes: storage.avail ?? 0, isBackupServer: storage.type == "pbs")
+    }
+
+    static func guestBackups(_ list: [ContentDTO], storage: String) -> [GuestBackup] {
+        list.compactMap { item in
+            guard let id = item.volid else { return nil }
+            let notes = item.notes?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return GuestBackup(
+                id: id, storage: storage, date: item.ctime.map { Date(timeIntervalSince1970: $0) }, sizeBytes: item.size,
+                notes: notes?.isEmpty == false ? notes : nil,
+                isProtected: item.protected?.boolValue ?? false,
+                isEncrypted: item.encrypted.map { !["", "0"].contains($0.stringValue) } ?? false,
+                verification: item.verification?.state.flatMap(BackupSnapshot.Verification.init(rawValue:))
+            )
         }
-        let filtered = entries.filter { query.matches($0) && matchesKeyword($0, query.keyword) }
-        return LogPage(entries: filtered, total: query.offset + tasks.count, nextOffset: tasks.count < query.limit ? nil : query.offset + tasks.count)
+    }
+
+    static func backupRun(_ task: TaskListEntryDTO) -> GuestBackupRun? {
+        guard let upid = task.upid else { return nil }
+        let result = task.result
+        return GuestBackupRun(
+            taskID: upid, started: task.starttime.map { Date(timeIntervalSince1970: $0) }, result: result,
+            message: result == nil || result == .success ? nil : task.status
+        )
+    }
+
+    /// The same settings the web interface sends for "Backup now". `remove` is on by default and would apply the
+    /// retention rules of the storage, so it is always sent.
+    static func vzdumpParameters(_ guest: VirtualGuest, _ options: GuestBackupOptions) -> [String: String] {
+        // Only "\\" and "\n" are allowed as escapes, and the notes have to fit in one line.
+        let notes = options.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\n", with: "\\n")
+        return [
+            "vmid": String(guest.vmid),
+            "storage": options.storage,
+            "mode": options.mode.rawValue,
+            "compress": "zstd",
+            "notes-template": notes.isEmpty ? "{{guestname}}" : notes,
+            "protected": options.isProtected ? "1" : "0",
+            "remove": options.prunes ? "1" : "0",
+        ]
     }
 
     // MARK: Logs
+
+    /// The task list as a log.
+    static func taskLog(_ tasks: [TaskListEntryDTO], names: [Int: String], showsNode: Bool, hasMore: Bool, query: LogQuery) -> LogPage {
+        let entries = tasks.enumerated().map { index, task -> LogEntry in
+            let type = task.type ?? ""
+            var message = taskTitle(type)
+            if let id = task.id, !id.isEmpty {
+                message += " · " + (Int(id).flatMap { names[$0] }.map { "\($0) (\(id))" } ?? id)
+            }
+            if showsNode, let node = task.node { message += " · \(node)" }
+            let level: LogLevel
+            switch task.result {
+            case .success, nil: level = .info
+            case .partial, .cancelled: level = .warning
+            case .failed: level = .error
+            }
+            if task.isRunning {
+                message += " · " + String(localized: "running")
+            } else if task.result != .success, let status = task.status {
+                message += " · \(status)"
+            }
+            if let start = task.starttime, let end = task.endtime, end > start {
+                message += " · " + Duration.seconds(end - start).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
+            }
+            return LogEntry(id: query.offset + index, date: task.starttime.map { Date(timeIntervalSince1970: $0) }, level: level,
+                            category: type, user: task.user, message: message, taskID: task.upid)
+        }
+        let next = query.offset + tasks.count
+        return LogPage(entries: entries.filter { query.matches($0) && matchesKeyword($0, query.keyword) }, total: next, nextOffset: hasMore ? next : nil)
+    }
+
+    /// Tasks after which a guest is down on purpose, or somewhere else.
+    static func explainsStop(_ type: String) -> Bool {
+        ["stop", "shutdown", "reboot", "suspend", "rollback", "destroy", "restore", "migrate", "template"].contains { action in
+            ["qm\(action)", "vz\(action)"].contains(type)
+        } || type == "qmigrate"
+    }
+
+    static func taskTitle(_ type: String) -> String {
+        switch type {
+        case "vzdump": String(localized: "Backup")
+        case "qmrestore", "vzrestore": String(localized: "Restore")
+        case "qmstart", "vzstart", "hastart": String(localized: "Start")
+        case "qmstop", "vzstop", "hastop": String(localized: "Stop")
+        case "qmshutdown", "vzshutdown", "hashutdown": String(localized: "Shut down")
+        case "qmreboot", "vzreboot", "qmreset": String(localized: "Reboot")
+        case "qmsuspend", "vzsuspend": String(localized: "Suspend")
+        case "qmpause": String(localized: "Pause")
+        case "qmresume", "vzresume": String(localized: "Resume")
+        case "qmsnapshot", "vzsnapshot": String(localized: "Take snapshot")
+        case "qmdelsnapshot", "vzdelsnapshot": String(localized: "Delete snapshot")
+        case "qmrollback", "vzrollback": String(localized: "Roll back")
+        case "qmcreate", "vzcreate": String(localized: "Create guest")
+        case "qmdestroy", "vzdestroy": String(localized: "Delete guest")
+        case "qmclone", "vzclone": String(localized: "Clone")
+        case "qmtemplate", "vztemplate": String(localized: "Convert to template")
+        case "qmigrate", "vzmigrate", "hamigrate": String(localized: "Migrate")
+        case "qmmove", "move_volume": String(localized: "Move disk")
+        case "resize": String(localized: "Resize disk")
+        case "qmconfig": String(localized: "Change settings")
+        case "startall": String(localized: "Start all guests")
+        case "stopall": String(localized: "Shut down all guests")
+        case "suspendall": String(localized: "Suspend all guests")
+        case "migrateall": String(localized: "Migrate all guests")
+        case "aptupdate": String(localized: "Update package lists")
+        case "vncproxy", "spiceproxy", "termproxy": String(localized: "Console")
+        case "vncshell", "spiceshell": String(localized: "Host shell")
+        case "download": String(localized: "Download")
+        case "imgdel": String(localized: "Delete image")
+        case "imgcopy": String(localized: "Copy disk")
+        case "srvstart": String(localized: "Start service")
+        case "srvstop": String(localized: "Stop service")
+        case "srvrestart": String(localized: "Restart service")
+        case "srvreload": String(localized: "Reload service")
+        case "acmenewcert", "acmerenew": String(localized: "Renew certificate")
+        default: type
+        }
+    }
 
     /// Formatters are not Sendable; a fresh one per call is cheap enough for a log page.
     static func syslogFormatter() -> DateFormatter {

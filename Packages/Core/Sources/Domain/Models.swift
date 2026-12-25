@@ -6,6 +6,8 @@ public enum Capability: String, Codable, Sendable, CaseIterable {
     case snapshots, replication
     /// Snapshots of VMs and containers (Proxmox).
     case guestSnapshots
+    /// Back up a single VM or container and list its backups (Proxmox).
+    case guestBackups
     /// The NAS's own notification list.
     case notifications
     /// DSM Security Advisor: results of the last scan (read-only).
@@ -239,8 +241,10 @@ public enum LogSource: String, Sendable, Hashable, CaseIterable {
     case system
     /// Sign-ins and connections.
     case connection
-    /// Hyper Backup's own log.
+    /// Hyper Backup's own log; on Proxmox VE the backup tasks.
     case backup
+    /// Everything the host did: starts, backups, snapshots, updates (Proxmox).
+    case tasks
 }
 
 public struct LogQuery: Sendable, Hashable {
@@ -253,6 +257,8 @@ public struct LogQuery: Sendable, Hashable {
     public var to: Date?
     /// Hyper Backup only: entries of this task (matched by the task-name prefix DSM writes).
     public var backupTask: String?
+    /// Tasks only: those of the guest with this number.
+    public var guest: Int?
 
     public init(
         source: LogSource = .system,
@@ -262,7 +268,8 @@ public struct LogQuery: Sendable, Hashable {
         levels: Set<LogLevel> = Set(LogLevel.allCases),
         from: Date? = nil,
         to: Date? = nil,
-        backupTask: String? = nil
+        backupTask: String? = nil,
+        guest: Int? = nil
     ) {
         self.source = source
         self.offset = offset
@@ -272,6 +279,7 @@ public struct LogQuery: Sendable, Hashable {
         self.from = from
         self.to = to
         self.backupTask = backupTask
+        self.guest = guest
     }
 
     public func matches(_ entry: LogEntry) -> Bool {

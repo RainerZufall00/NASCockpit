@@ -73,8 +73,8 @@ let package = Package(
         .target(name: "SnapshotsFeature", dependencies: ["Domain", "DesignSystem", "DemoBackend"]),
         // The NAS's own notifications, across all NAS.
         .target(name: "InboxFeature", dependencies: ["Domain", "DesignSystem", "DemoBackend"]),
-        // Proxmox: virtual machines and containers.
-        .target(name: "VirtualMachinesFeature", dependencies: ["Domain", "DesignSystem", "DemoBackend"]),
+        // Proxmox: virtual machines and containers. Reuses the log list for their tasks.
+        .target(name: "VirtualMachinesFeature", dependencies: ["Domain", "DesignSystem", "DemoBackend", "LogsFeature"]),
         // DSM Security Advisor: results of the last scan (read-only).
         .target(name: "SecurityAdvisorFeature", dependencies: ["Domain", "DesignSystem", "DemoBackend"]),
 

@@ -201,6 +201,25 @@ actor PVEConnection {
         throw PVEError.auth(.timeout)
     }
 
+    /// Lines of a task's log from `line` on, `nil` for the last ones. Both products count the lines from 1, but Proxmox
+    /// VE wants the offset of the first one (from 0), the Backup Server its number.
+    func taskLog(_ upid: String, node: String, from line: Int?, limit: Int) async throws -> TaskLogPage {
+        let shift = product == .virtualEnvironment ? 1 : 0
+        // Asked first: a task that ends in between only means one more look, not a missing last line.
+        let status = try? await call(PVEEndpoints.Node.taskStatus(node, upid: upid))
+        var start = line ?? 1
+        if line == nil {
+            let total = try await callWithTotal(PVEEndpoints.Node.taskLog(node, upid: upid, start: 1 - shift, limit: 1)).total ?? 0
+            start = max(1, total - limit + 1)
+        }
+        let (list, total) = try await callWithTotal(PVEEndpoints.Node.taskLog(node, upid: upid, start: start - shift, limit: limit))
+        let isRunning = status.map { !$0.isFinished } ?? false
+        // An empty log comes as this one line. Kept, it would hide the real first line of a task that just started.
+        if list.count == 1, list[0].n == 1, list[0].t == "no content" { return TaskLogPage(lines: [], total: 0, isRunning: isRunning) }
+        let lines = list.enumerated().map { TaskLogPage.Line(id: $1.n ?? start + $0, raw: $1.t ?? "") }
+        return TaskLogPage(lines: lines, total: total ?? lines.last?.id ?? 0, isRunning: isRunning)
+    }
+
     /// After a reboot was accepted: wait until the host went down and answers again, then sign in again.
     func awaitReboot() async throws {
         isRebooting = true

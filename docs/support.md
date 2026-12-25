@@ -45,6 +45,15 @@ under *Datacenter → Permissions → API Tokens*), or with OpenID Connect. For 
 URL `nascockpit://oidc` for the Proxmox client in your identity provider. After signing in in the browser, the
 app offers to create an API token, so later sign-ins and the background refresh work without the browser.
 
+**Where are the snapshots and backups of a VM or container?**
+Under *VMs & Containers*: touch and hold a guest, or tap it, and choose *Snapshots*, *Backups* or *Tasks*. Restoring a
+backup is done in the Proxmox web interface.
+
+**The app reports a guest as stopped although I shut it down myself.**
+The app looks for a task on the host that stopped the guest. A shutdown from inside the guest leaves none, and without
+the right `Sys.Audit` on the node, for example through the role `PVEAuditor`, the app only sees its own tasks. The
+notification can be turned off in the app's settings.
+
 **How do I sign in to Proxmox Backup Server?**
 The same three ways. Create the API token under *Access Control → API Token* and then give it a role under
 *Permissions*, for example `Admin` on the path `/`: a new token has no rights of its own.
@@ -117,6 +126,15 @@ und Secret, angelegt unter *Datacenter → Permissions → API Tokens*) oder üb
 erlaubst du im Identity Provider beim Proxmox-Client die Redirect-URL `nascockpit://oidc`. Nach der Anmeldung im
 Browser bietet die App an, ein API-Token anzulegen. Spätere Anmeldungen und die Hintergrundaktualisierung
 kommen dann ohne Browser aus.
+
+**Wo finde ich Snapshots und Backups einer VM oder eines Containers?**
+Unter *VMs & Containers*: Gast gedrückt halten oder antippen und *Snapshots*, *Backups* oder *Tasks* wählen.
+Wiederherstellen lässt sich ein Backup in der Weboberfläche von Proxmox.
+
+**Die App meldet einen Gast als gestoppt, obwohl ich ihn selbst heruntergefahren habe.**
+Die App sucht auf dem Host nach einer Aufgabe, die den Gast gestoppt hat. Beim Herunterfahren im Gast selbst gibt es
+keine, und ohne das Recht `Sys.Audit` auf dem Knoten, zum Beispiel über die Rolle `PVEAuditor`, sieht die App nur ihre
+eigenen Aufgaben. Die Mitteilung lässt sich in den Einstellungen der App abschalten.
 
 **Wie melde ich mich beim Proxmox Backup Server an?**
 Auf denselben drei Wegen. Lege das API-Token unter *Access Control → API Token* an und gib ihm danach unter

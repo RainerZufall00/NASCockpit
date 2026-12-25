@@ -10,10 +10,14 @@ SYNOLOGY
 • Container Manager: ports, folders and variables of each container, networks, pull and clean up images.
 
 PROXMOX VE
+• Back up single VMs and containers right away, with a choice of storage and mode, and see their existing backups.
+• All tasks of the cluster with their full log; stop running tasks.
+• Open snapshots, backups and tasks straight from the list: touch and hold a guest.
+• Back Up Now for backup jobs also works with an API token, and starts on every node of a cluster.
 • A hint when the host needs a restart after a kernel update.
 • A guide with direct links for using a dedicated user with an API token instead of root.
 
 FOR EVERY SERVER
 • Edit a server later: name, addresses, account and certificate.
 • Renewed certificates from public authorities are accepted without asking again.
-• New notifications: power failure, expiring certificates, RAID work and a pending restart.
+• New notifications: power failure, expiring certificates, RAID work, a pending restart, VMs and containers that stopped unexpectedly, and cluster nodes that are offline.

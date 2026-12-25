@@ -336,6 +336,7 @@ struct NotificationOptionsSection: View {
     @AppStorage(NotificationPreferences.upsKey) private var ups = true
     @AppStorage(NotificationPreferences.certificatesKey) private var certificates = true
     @AppStorage(NotificationPreferences.restartKey) private var restart = true
+    @AppStorage(NotificationPreferences.guestsKey) private var guests = true
     @AppStorage(NotificationPreferences.quietHoursEnabledKey) private var quietHours = false
     @AppStorage(NotificationPreferences.quietHoursStartKey) private var quietStart = NotificationPreferences.defaultQuietStart
     @AppStorage(NotificationPreferences.quietHoursEndKey) private var quietEnd = NotificationPreferences.defaultQuietEnd
@@ -358,6 +359,9 @@ struct NotificationOptionsSection: View {
             Toggle(isOn: $restart) {
                 Label("Restart After Kernel Update", systemImage: "arrow.clockwise.circle")
             }
+            Toggle(isOn: $guests) {
+                Label("Stopped VMs, Containers and Nodes", systemImage: "desktopcomputer.trianglebadge.exclamationmark")
+            }
             Toggle(isOn: $quietHours.animation()) {
                 Label("Quiet Hours", systemImage: "moon")
             }
@@ -368,7 +372,7 @@ struct NotificationOptionsSection: View {
         } header: {
             Text("Notification Options")
         } footer: {
-            Text("Certificates are reported 14 days before they expire. iOS decides when the app checks in the background, usually a few times a day, so a short power failure can go unnoticed.\n\nDuring quiet hours notifications arrive silently and do not light up the screen. Nothing is held back.")
+            Text("Certificates are reported 14 days before they expire. A VM or container of Proxmox VE is reported when no task on the host stopped it. iOS decides when the app checks in the background, usually a few times a day, so a short power failure can go unnoticed.\n\nDuring quiet hours notifications arrive silently and do not light up the screen. Nothing is held back.")
         }
     }
 

@@ -72,6 +72,12 @@ public protocol ServerBackend: Actor {
     func createSnapshot(of guest: VirtualGuest, name: String, description: String, includeMemory: Bool, progress: @escaping ProgressHandler) async throws
     func rollback(_ guest: VirtualGuest, to snapshot: String, progress: @escaping ProgressHandler) async throws
     func deleteSnapshot(_ snapshot: String, of guest: VirtualGuest, progress: @escaping ProgressHandler) async throws
+    func backups(of guest: VirtualGuest) async throws -> GuestBackupOverview
+    /// Returns once the host accepted the request; the backup keeps running there.
+    func backUp(_ guest: VirtualGuest, options: GuestBackupOptions) async throws
+    func clusterNodes() async throws -> [ClusterNode]
+    /// Which of these guests a task on the host stopped, moved or removed since then. The others went down by themselves.
+    func explainedStops(of guests: [VirtualGuest], since: Date) async throws -> Set<VirtualGuest.ID>
 
     // MARK: Writes
     //
@@ -157,6 +163,8 @@ public protocol ServerBackend: Actor {
     func delete(_ snapshot: BackupSnapshot, in group: BackupGroup) async throws
     /// Lines of a task's log from `line` on (the first one is 1). `nil`: the last `limit` lines.
     func taskLog(_ id: String, from line: Int?, limit: Int) async throws -> TaskLogPage
+    /// Aborts a running task (Proxmox).
+    func stopTask(_ id: String) async throws
 
     // MARK: Snapshot Replication
     /// Shared folders that support snapshots, with their snapshots.

@@ -40,7 +40,7 @@ extension BackupTask {
         case .idle:
             switch lastResult {
             case .success: String(localized: "Successful")
-            case .partial: product == .backupServer ? String(localized: "Warnings") : String(localized: "Partial")
+            case .partial: product == .hyperBackup ? String(localized: "Partial") : String(localized: "Warnings")
             case .failed: String(localized: "Failed")
             case .cancelled: String(localized: "Cancelled")
             case nil: lastBackup == nil ? String(localized: "Never run") : String(localized: "Unknown")
@@ -298,7 +298,7 @@ public struct BackupView: View {
                 if model.showsLogs {
                     Section {
                         NavigationLink {
-                            LogsView(backend: model.backend, sources: [.backup], backupTitle: model.product.logTitle)
+                            LogsView(backend: model.backend, serverName: model.serverName, sources: [.backup], backupTitle: model.product.logTitle)
                         } label: {
                             BadgeLabel("Log", systemImage: "list.bullet.rectangle.fill", color: .gray,
                                        subtitle: Text("Runs, warnings and errors of all tasks"))
@@ -483,14 +483,14 @@ struct BackupTaskDetailView: View {
                     Section {
                         if let taskID = task.lastTaskID {
                             NavigationLink {
-                                TaskLogView(backend: model.backend, taskID: taskID, title: task.name)
+                                TaskLogView(backend: model.backend, serverName: model.serverName, taskID: taskID, title: task.name)
                             } label: {
                                 Label(task.activity.isBusy ? "Log of This Run" : "Log of the Last Run", systemImage: "text.alignleft")
                             }
                         }
                         NavigationLink {
                             // Only Hyper Backup writes the task's name into its log; Proxmox shows the whole task list.
-                            LogsView(backend: model.backend, sources: [.backup], backupTask: model.product == .hyperBackup ? task.name : nil,
+                            LogsView(backend: model.backend, serverName: model.serverName, sources: [.backup], backupTask: model.product == .hyperBackup ? task.name : nil,
                                      backupTitle: model.product.logTitle)
                         } label: {
                             Label(model.product == .backupServer ? "All Tasks" : "Show Log", systemImage: "list.bullet.rectangle")

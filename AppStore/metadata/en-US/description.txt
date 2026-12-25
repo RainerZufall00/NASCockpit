@@ -19,7 +19,8 @@ SYNOLOGY DSM 7.2 AND LATER
 PROXMOX VE
 • Sign in with password and TOTP, an API token or OpenID Connect – passkeys work.
 • VMs and containers across the cluster: start, shut down, stop, reboot, snapshots.
-• Backup jobs with Back Up Now, host updates with a hint when a restart is needed, journal and sign-in log.
+• Back up single guests or run whole backup jobs now, see existing backups.
+• Tasks with their full log, host updates with a hint when a restart is needed, journal.
 • Open Shell hands the host or guest over to your terminal app, such as WebSSH, Termius, Blink or Prompt.
 
 PROXMOX BACKUP SERVER

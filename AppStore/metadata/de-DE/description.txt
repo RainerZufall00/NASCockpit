@@ -19,7 +19,8 @@ SYNOLOGY DSM 7.2 UND NEUER
 PROXMOX VE
 • Anmeldung mit Passwort und TOTP, API-Token oder OpenID Connect – Passkeys funktionieren.
 • VMs und Container im ganzen Cluster: starten, herunterfahren, stoppen, neu starten, Snapshots.
-• Backup-Jobs mit „Jetzt sichern“, Host-Updates mit Hinweis auf einen nötigen Neustart, Journal und Anmeldeprotokoll.
+• Einzelne Gäste oder ganze Backup-Jobs sofort sichern, vorhandene Backups ansehen.
+• Aufgaben mit vollständigem Protokoll, Host-Updates mit Hinweis auf einen nötigen Neustart, Journal.
 • „Shell öffnen“ übergibt Host oder Gast an deine Terminal-App, etwa WebSSH, Termius, Blink oder Prompt.
 
 PROXMOX BACKUP SERVER

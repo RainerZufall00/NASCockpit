@@ -170,7 +170,7 @@ public enum DemoData {
             ],
             systemUpdate: nil,
             isOffline: false,
-            capabilities: [.dashboard, .vms, .guestSnapshots, .backup, .backupLogs, .logs, .settings, .power],
+            capabilities: [.dashboard, .vms, .guestSnapshots, .guestBackups, .backup, .backupLogs, .logs, .settings, .power],
             guests: [
                 VirtualGuest(id: "qemu/100", vmid: 100, name: "homeassistant", node: "pve", kind: .virtualMachine, status: .running, cpuLoad: 0.06, cores: 2, memoryBytes: 1_900 * 1_048_576, maxMemoryBytes: 4 * gib, maxDiskBytes: 32 * 1_000_000_000, uptime: 1_900_000, tags: ["smarthome"]),
                 VirtualGuest(id: "qemu/101", vmid: 101, name: "win11-test", node: "pve", kind: .virtualMachine, status: .stopped, cores: 4, maxMemoryBytes: 8 * gib, maxDiskBytes: 120 * 1_000_000_000),
@@ -325,15 +325,76 @@ public enum DemoData {
         ]
     }
 
+    static let backupStorages = [
+        BackupStorage(name: "nas-backup", totalBytes: 8 * tb, freeBytes: 3_100_000_000_000),
+        BackupStorage(name: "pbs-offsite", totalBytes: 4 * tb, freeBytes: 1_900_000_000_000, isBackupServer: true),
+    ]
+
+    /// Backups of the demo Proxmox guests, by guest ID.
+    static func guestBackups(now: Date = .now) -> [String: [GuestBackup]] {
+        func backups(_ vmid: Int, _ name: String, _ size: Int64, days: [Double]) -> [GuestBackup] {
+            days.map { day in
+                let onServer = day > 10
+                return GuestBackup(
+                    id: "\(vmid)-\(Int(day))", storage: onServer ? "pbs-offsite" : "nas-backup", date: now.addingTimeInterval(-day * 86_400 - 20 * 3600),
+                    sizeBytes: size, notes: day == 17 ? "\(name) before the big update" : name, isProtected: day == 17, verification: onServer ? .ok : nil
+                )
+            }
+        }
+        return [
+            "qemu/100": backups(100, "homeassistant", 9 * gib, days: [0, 1, 2, 10, 17]),
+            "qemu/102": backups(102, "truenas", 21 * gib, days: [0, 1, 2]),
+            "lxc/200": backups(200, "pihole", 1 * gib, days: [0, 1, 2, 17]),
+            "lxc/201": backups(201, "nginx-proxy", 1 * gib, days: [0, 1]),
+        ]
+    }
+
+    /// What the demo Proxmox host did lately, newest first.
+    static func hostTasks(guests: [VirtualGuest], now: Date = .now) -> [(guest: Int?, entry: LogEntry)] {
+        let steps: [(hours: Double, title: String, type: String, guest: Int?, problem: String?)] = [
+            (2, "Update package lists", "aptupdate", nil, nil),
+            (5, "Start", "qmstart", 102, nil),
+            (9, "Shut down", "vzshutdown", 202, nil),
+            (20, "Backup", "vzdump", 100, nil),
+            (20.4, "Backup", "vzdump", 102, "WARNINGS: 1"),
+            (31, "Take snapshot", "vzsnapshot", 200, nil),
+            (44, "Backup", "vzdump", 100, nil),
+            (70, "Backup", "vzdump", 201, "job errors"),
+            (92, "Reboot", "vzreboot", 201, nil),
+        ]
+        return steps.enumerated().map { index, step in
+            let name = step.guest.flatMap { id in guests.first { $0.vmid == id } }.map { " · \($0.name) (\($0.vmid))" } ?? ""
+            let level: LogLevel = step.problem == nil ? .info : step.problem == "job errors" ? .error : .warning
+            return (step.guest, LogEntry(id: index, date: now.addingTimeInterval(-step.hours * 3600), level: level, category: step.type, user: "root@pam",
+                                         message: step.title + name + (step.problem.map { " · \($0)" } ?? ""), taskID: "demo/\(index)"))
+        }
+    }
+
+    /// The log of a backup, the way vzdump writes it: without times.
+    static func backupLog(isRunning: Bool, message: String?) -> [TaskLogPage.Line] {
+        var texts = [
+            "INFO: starting new backup job: vzdump --mode snapshot --compress zstd", "INFO: Starting Backup", "INFO: status = running",
+            "INFO: backup mode: snapshot", "INFO: ionice priority: 7", "INFO: creating vzdump archive",
+            "INFO:  31% (10.0 GiB of 32.0 GiB) in 21s, read: 488.1 MiB/s, write: 201.4 MiB/s",
+        ]
+        if let message {
+            texts += ["ERROR: Backup failed - \(message)", "TASK ERROR: \(message)"]
+        } else if !isRunning {
+            texts += ["INFO: 100% (32.0 GiB of 32.0 GiB) in 58s, read: 540.2 MiB/s, write: 188.0 MiB/s", "INFO: archive file size: 9.02GB",
+                      "INFO: Finished Backup (00:01:04)", "INFO: Backup job finished successfully", "TASK OK"]
+        }
+        return texts.enumerated().map { TaskLogPage.Line(id: $0 + 1, raw: $1) }
+    }
+
     /// vzdump jobs of the demo Proxmox host.
     static func proxmoxBackupTasks(now: Date = .now) -> [BackupTask] {
         let calendar = Calendar.current
         let tonight = calendar.date(bySettingHour: 2, minute: 30, second: 0, of: now.addingTimeInterval(86_400)) ?? now
         return [
             BackupTask(id: "backup-daily", name: "Daily to NAS", destination: .other("nas-backup"), lastResult: .success,
-                       lastBackup: now.addingTimeInterval(-20 * 3600), nextBackup: tonight),
+                       lastBackup: now.addingTimeInterval(-20 * 3600), nextBackup: tonight, lastTaskID: "demo/daily"),
             BackupTask(id: "backup-weekly-pbs", name: "Weekly to PBS", destination: .other("pbs-offsite"), lastResult: .failed,
-                       lastBackup: now.addingTimeInterval(-3 * 86_400), nextBackup: tonight.addingTimeInterval(4 * 86_400)),
+                       lastBackup: now.addingTimeInterval(-3 * 86_400), nextBackup: tonight.addingTimeInterval(4 * 86_400), lastTaskID: "demo/weekly"),
         ]
     }
 

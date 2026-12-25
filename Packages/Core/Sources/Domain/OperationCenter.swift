@@ -20,6 +20,7 @@ public final class OperationCenter {
         case fileUpload(folder: String, name: String)
         case guest(GuestAction, id: String)
         case guestSnapshot(GuestSnapshotAction, guestID: String, name: String)
+        case guestBackup(guestID: String)
         case refreshCatalog
         case backup(BackupControl, taskID: String)
         case snapshot(share: String)

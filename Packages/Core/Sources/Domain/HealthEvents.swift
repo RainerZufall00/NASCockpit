@@ -30,6 +30,10 @@ public enum HealthEvent: Sendable, Hashable {
     case certificateExpiring(name: String, validUntil: Date)
     /// A newer kernel is installed, but the host has not restarted yet.
     case restartPending(PendingRestart)
+    /// A VM or container that ran at the last look is down, and no task on the host explains it.
+    case guestStopped(name: String, vmid: Int)
+    case nodeOffline(String)
+    case nodeOnline(String)
 }
 
 extension NotificationMatrix {
@@ -42,7 +46,7 @@ extension NotificationMatrix {
         // Not part of the matrix (its stored shape stays as it is); see `ServerProfile.allowsNotification`.
         case .backupFailed: true
         // App-wide options on this device; the caller only passes in what the user wants to hear about.
-        case .upsOnBattery, .upsBackOnline, .certificateExpiring, .restartPending: true
+        case .upsOnBattery, .upsBackOnline, .certificateExpiring, .restartPending, .guestStopped, .nodeOffline, .nodeOnline: true
         }
     }
 }
@@ -75,6 +79,10 @@ public struct HealthState: Codable, Sendable, Hashable {
     public var expiringCertificates: Set<String>
     /// Newest installed kernel whose restart was already reported. Kept, so each kernel reports once.
     public var reportedKernel: String?
+    /// IDs of the VMs and containers that ran, and when that was read.
+    public var runningGuests: Set<String>
+    public var guestsReadAt: Date?
+    public var offlineNodes: Set<String>
 
     public init(
         storageProblems: Set<String> = [],
@@ -86,7 +94,10 @@ public struct HealthState: Codable, Sendable, Hashable {
         poolActivities: [String: StoragePoolInfo.Activity] = [:],
         upsOnBattery: Bool = false,
         expiringCertificates: Set<String> = [],
-        reportedKernel: String? = nil
+        reportedKernel: String? = nil,
+        runningGuests: Set<String> = [],
+        guestsReadAt: Date? = nil,
+        offlineNodes: Set<String> = []
     ) {
         self.storageProblems = storageProblems
         self.knownPackageUpdates = knownPackageUpdates
@@ -98,6 +109,15 @@ public struct HealthState: Codable, Sendable, Hashable {
         self.upsOnBattery = upsOnBattery
         self.expiringCertificates = expiringCertificates
         self.reportedKernel = reportedKernel
+        self.runningGuests = runningGuests
+        self.guestsReadAt = guestsReadAt
+        self.offlineNodes = offlineNodes
+    }
+
+    /// Guests that ran at the last look and are stopped now. One that is locked is in the middle of a backup or
+    /// a migration and usually comes back.
+    public func newlyStopped(_ guests: [VirtualGuest]) -> [VirtualGuest] {
+        guests.filter { $0.status == .stopped && $0.lock == nil && runningGuests.contains($0.id) }
     }
 
     /// Every part is optional: a state saved by an older version keeps its baseline instead of being thrown away.
@@ -113,6 +133,9 @@ public struct HealthState: Codable, Sendable, Hashable {
         upsOnBattery = try c.decodeIfPresent(Bool.self, forKey: .upsOnBattery) ?? false
         expiringCertificates = try c.decodeIfPresent(Set<String>.self, forKey: .expiringCertificates) ?? []
         reportedKernel = try c.decodeIfPresent(String.self, forKey: .reportedKernel)
+        runningGuests = try c.decodeIfPresent(Set<String>.self, forKey: .runningGuests) ?? []
+        guestsReadAt = try c.decodeIfPresent(Date.self, forKey: .guestsReadAt)
+        offlineNodes = try c.decodeIfPresent(Set<String>.self, forKey: .offlineNodes) ?? []
     }
 }
 
@@ -134,6 +157,9 @@ public enum HealthEventDetector {
         ups: UPSInfo? = nil,
         certificates: [CertificateItem]? = nil,
         pendingRestart: PendingRestart? = nil,
+        guests: [VirtualGuest]? = nil,
+        explainedStops: Set<VirtualGuest.ID> = [],
+        nodes: [ClusterNode]? = nil,
         volumeFullThreshold: Double = defaultVolumeFullThreshold,
         now: Date = .now
     ) -> (state: HealthState, events: [HealthEvent]) {
@@ -202,6 +228,25 @@ public enum HealthEventDetector {
         if let pendingRestart, pendingRestart.installed != state.reportedKernel {
             events.append(.restartPending(pendingRestart))
             state.reportedKernel = pendingRestart.installed
+        }
+
+        if let guests {
+            for guest in state.newlyStopped(guests) where !explainedStops.contains(guest.id) {
+                events.append(.guestStopped(name: guest.name, vmid: guest.vmid))
+            }
+            // Unknown (its node is offline) or locked: still counts as running until there is a clear answer.
+            let undecided = guests.filter { $0.status == .unknown || ($0.status == .stopped && $0.lock != nil) }
+            state.runningGuests = state.runningGuests.intersection(undecided.map(\.id)).union(guests.filter(\.status.isRunning).map(\.id))
+            state.guestsReadAt = now
+        }
+
+        if let nodes {
+            let offline = Set(nodes.filter { !$0.isOnline }.map(\.name))
+            for name in offline.subtracting(state.offlineNodes).sorted() { events.append(.nodeOffline(name)) }
+            for name in state.offlineNodes.subtracting(offline).sorted() where nodes.contains(where: { $0.name == name }) {
+                events.append(.nodeOnline(name))
+            }
+            state.offlineNodes = offline
         }
 
         if let updates {

@@ -276,3 +276,35 @@ struct DemoBackupServerTests {
         #expect(try await backend.pendingRestart() == nil)
     }
 }
+
+@Suite("Demo Proxmox host")
+struct DemoProxmoxGuestTests {
+    private let backend = MockBackend(spec: DemoData.spec(for: DemoData.proxmoxID)!, latency: .zero, startConnected: true, actionDuration: 0.02)
+
+    @Test func backupRunsOnTheHostAndCanBeStopped() async throws {
+        let guest = try #require(try await backend.guests().first { $0.vmid == 100 })
+        let before = try await backend.backups(of: guest)
+        #expect(before.suggestedStorage == "nas-backup")
+        #expect(before.lastRun == nil)
+
+        try await backend.backUp(guest, options: GuestBackupOptions(storage: "pbs-offsite", notes: "before upgrade", isProtected: true))
+        let run = try #require(try await backend.backups(of: guest).lastRun)
+        #expect(run.isRunning)
+        #expect(try await backend.taskLog(run.taskID, from: nil, limit: 100).isRunning)
+        try await backend.stopTask(run.taskID)
+        let stopped = try await backend.backups(of: guest)
+        #expect(stopped.lastRun?.result == .cancelled)
+        #expect(stopped.backups.count == before.backups.count)
+    }
+
+    @Test func tasksCanBeLimitedToOneGuest() async throws {
+        let all = try await backend.logs(LogQuery(source: .tasks))
+        #expect(all.entries.allSatisfy { $0.taskID != nil })
+        let one = try await backend.logs(LogQuery(source: .tasks, guest: 100))
+        #expect(one.entries.count == 2)
+        #expect(one.entries.allSatisfy { $0.message.contains("homeassistant (100)") })
+        let log = try await backend.taskLog(try #require(one.entries.first?.taskID), from: nil, limit: 100)
+        #expect(log.lines.last?.text == "TASK OK")
+        #expect(!log.isRunning)
+    }
+}

@@ -236,7 +236,21 @@ A second adapter (`ProxmoxBackend`) behind the same `ServerBackend` protocol. Ad
   network throughput from `rrddata`.
 - Backups: vzdump jobs (`/cluster/backup`) with schedule, next run and the last result taken from the
   vzdump task history of the node(s); "Back Up Now" replays the job's settings through `/nodes/{node}/vzdump`,
-  "Cancel" stops the running vzdump task. The backup log is the vzdump task list.
+  "Cancel" stops the running vzdump task. A job without a fixed node starts on every online node, because each node only
+  backs up its own guests. `job-id` is left out: Proxmox accepts it from `root@pam` only. The backup log is the vzdump
+  task list.
+- Backups of one guest: the content of every storage that accepts backups (`/nodes/{node}/storage/{storage}/content`
+  with `vmid`), asked at the same time; storages that do not answer are named. "Back Up Now" sends what the web
+  interface sends (`vmid`, `storage`, `mode`, `compress=zstd`, `notes-template`, `protected`) and always `remove`: it is on
+  by default and would delete older backups by the rules of the storage. Turning it on needs Face ID. The app only waits
+  until the task has started. Restore, delete and protect stay in the web interface.
+- Tasks: `/nodes/{node}/tasks?source=all` of all online nodes, merged by start time, for the host or for one guest
+  (`vmid`). The log (`…/tasks/{upid}/log`) opens at its end, follows a running task, and can stop it. Proxmox VE counts
+  the `start` of a log from 0, the Backup Server from 1. A task that ends with `WARNINGS` counts as done.
+- Notifications about guests and nodes: the background refresh remembers which guests ran. If one is stopped now, it
+  looks for a task that explains it (stop, shutdown, reboot, suspend, rollback, migrate …, `explainedStops`); only
+  without one it reports the guest. Locked guests and guests on an offline node wait for the next look. Without
+  `Sys.Audit` the task list only has the account's own tasks. Nodes come from `/nodes`.
 - Host updates: `GET /nodes/{node}/apt/update` in the aggregated Updates list, "Check for Updates" runs
   `apt update` on the host. The Proxmox API has no call that installs updates, so they are listed only
   (notified by the background refresh like package updates) and installed in the host shell.
@@ -248,7 +262,7 @@ A second adapter (`ProxmoxBackend`) behind the same `ServerBackend` protocol. Ad
   refresh notifies once per kernel. Not covered: other reasons for a restart (CPU microcode), self-built kernels
   and other nodes of the cluster.
 - Host: restart and shut down (`/nodes/{node}/status`), the app waits for the host to come back.
-- Logs: journal (`/nodes/{node}/syslog`) and sign-ins (`service=pvedaemon`).
+- Logs: journal (`/nodes/{node}/syslog`), sign-ins (`service=pvedaemon`) and tasks.
 - Open Shell: the host page and every running guest offer "Open Shell", which hands `ssh://user@host:port`
   to an external terminal app (WebSSH, Termius, Blink, Prompt …). Settings → Terminal App sets user, port
   and the link template for apps with their own scheme. Guest addresses come from the QEMU guest agent

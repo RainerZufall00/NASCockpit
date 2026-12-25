@@ -67,8 +67,23 @@ enum PVEEndpoints {
             PVEEndpoint(.get, "nodes/\(escape(node))/tasks/\(escape(upid))/status")
         }
 
-        static func tasks(_ node: String, type: String, limit: Int) -> PVEEndpoint<[TaskListEntryDTO]> {
-            PVEEndpoint(.get, "nodes/\(escape(node))/tasks", params: ["typefilter": type, "limit": String(limit), "source": "all"])
+        /// Newest first, running ones on top. Without `Sys.Audit` on the node only the account's own tasks.
+        static func tasks(
+            _ node: String, type: String? = nil, guest: Int? = nil, onlyProblems: Bool = false, since: Date? = nil, until: Date? = nil, limit: Int
+        ) -> PVEEndpoint<[TaskListEntryDTO]> {
+            var params = ["limit": String(limit), "source": "all"]
+            if let type { params["typefilter"] = type }
+            if let guest { params["vmid"] = String(guest) }
+            if onlyProblems { params["errors"] = "1" }
+            if let since { params["since"] = String(Int(since.timeIntervalSince1970)) }
+            if let until { params["until"] = String(Int(until.timeIntervalSince1970)) }
+            return PVEEndpoint(.get, "nodes/\(escape(node))/tasks", params: params, timeout: 20)
+        }
+
+        /// The first line has offset 0 on Proxmox VE and 1 on the Backup Server; the lines themselves count from 1 on
+        /// both. The answer's `total` is the length of the whole log.
+        static func taskLog(_ node: String, upid: String, start: Int, limit: Int) -> PVEEndpoint<[SyslogLineDTO]> {
+            PVEEndpoint(.get, "nodes/\(escape(node))/tasks/\(escape(upid))/log", params: ["start": String(start), "limit": String(limit)], timeout: 30)
         }
 
         static func stopTask(_ node: String, upid: String) -> PVEEndpoint<PVEEmpty> {
@@ -83,8 +98,10 @@ enum PVEEndpoints {
             return PVEEndpoint(.get, "nodes/\(escape(node))/syslog", params: params, timeout: 20)
         }
 
-        static func backupContent(_ node: String, storage: String) -> PVEEndpoint<[ContentDTO]> {
-            PVEEndpoint(.get, "nodes/\(escape(node))/storage/\(escape(storage))/content", params: ["content": "backup"], timeout: 30)
+        static func backupContent(_ node: String, storage: String, guest: Int? = nil) -> PVEEndpoint<[ContentDTO]> {
+            var params = ["content": "backup"]
+            if let guest { params["vmid"] = String(guest) }
+            return PVEEndpoint(.get, "nodes/\(escape(node))/storage/\(escape(storage))/content", params: params, timeout: 30)
         }
 
         static func vzdump(_ node: String, params: [String: String]) -> PVEEndpoint<PVEUPID> {
@@ -172,4 +189,7 @@ struct ContentDTO: Decodable, Sendable {
     let notes: String?
     let format: String?
     let verification: Verification?
+    let protected: PVEScalar?
+    /// On a Backup Server the fingerprint of the key, elsewhere "1".
+    let encrypted: PVEScalar?
 }

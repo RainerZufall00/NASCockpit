@@ -46,6 +46,10 @@ final class FakePVE: HTTPTransport, Sendable {
         /// "METHOD path" → HTTP status + message, e.g. ["POST nodes/pve/qemu/100/status/stop": (403, "Permission check failed")].
         var errors: [String: (Int, String)] = [:]
         var openIDRealm = "keycloak"
+        /// "METHOD path" → body, instead of the fixtures.
+        var responses: [String: Data] = [:]
+        /// What every task has written so far.
+        var taskLog: [String] = []
     }
 
     struct State: Sendable {
@@ -151,6 +155,7 @@ final class FakePVE: HTTPTransport, Sendable {
             }
 
             // Data.
+            if let body = state.config.responses[key] { return .ok(body) }
             switch key {
             case "GET version":
                 return .ok(Fixture.json(["data": ["version": "8.3.2", "release": "8.3", "repoid": "3e76eec2"]]))
@@ -182,7 +187,7 @@ final class FakePVE: HTTPTransport, Sendable {
                     ["name": "clean", "snaptime": 1720000000, "description": ""],
                     ["name": "before_update", "snaptime": 1730000000, "vmstate": 1, "parent": "clean", "description": "HA 2026.10\n"],
                 ]]))
-            case "POST nodes/pve/apt/update", "POST nodes/pve/vzdump",
+            case "POST nodes/pve/apt/update", "POST nodes/pve/vzdump", "POST nodes/pve2/vzdump",
                  _ where key.hasPrefix("POST nodes/") && key.contains("/snapshot"),
                  _ where key.hasPrefix("DELETE nodes/") && key.contains("/snapshot/"),
                  _ where key.hasPrefix("POST nodes/") && key.contains("/status/"):
@@ -194,6 +199,12 @@ final class FakePVE: HTTPTransport, Sendable {
                 var body: [String: Any] = ["status": done ? "stopped" : "running", "type": "qmstart", "user": "root@pam"]
                 if done { body["exitstatus"] = state.config.taskExitStatus }
                 return .ok(Fixture.json(["data": body]))
+            case _ where key.hasPrefix("GET nodes/pve/tasks/UPID") && key.hasSuffix("/log"):
+                // Like Proxmox: `start` is an offset from 0, the lines count from 1, and an empty log has one line.
+                let lines = state.config.taskLog
+                let start = Int(params["start"] ?? "") ?? 0, limit = Int(params["limit"] ?? "") ?? 50
+                let page = lines.enumerated().dropFirst(start).prefix(limit).map { ["n": $0.offset + 1, "t": $0.element] as [String: Any] }
+                return .ok(Fixture.json(["data": lines.isEmpty ? [["n": 1, "t": "no content"]] : page, "total": max(1, lines.count)]))
             case "GET nodes/pve/tasks":
                 return .ok(Fixture.data("tasks"))
             case "GET nodes/pve2/tasks":

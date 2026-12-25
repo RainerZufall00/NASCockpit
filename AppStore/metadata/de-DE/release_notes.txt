@@ -10,10 +10,14 @@ SYNOLOGY
 • Container Manager: Ports, Ordner und Variablen je Container, Netzwerke, Images laden und aufräumen.
 
 PROXMOX VE
+• Einzelne VMs und Container sofort sichern, Speicher und Modus wählbar, und ihre vorhandenen Backups ansehen.
+• Alle Aufgaben des Clusters mit vollständigem Protokoll; laufende Aufgaben abbrechen.
+• Snapshots, Backups und Aufgaben direkt aus der Liste öffnen: Gast gedrückt halten.
+• „Jetzt sichern“ für Backup-Jobs klappt auch mit API-Token und startet im Cluster auf allen Knoten.
 • Hinweis, wenn der Host nach einem Kernel-Update neu starten muss.
 • Anleitung mit direkten Links, um statt root einen eigenen Benutzer mit API-Token zu verwenden.
 
 FÜR ALLE SERVER
 • Server nachträglich bearbeiten: Name, Adressen, Konto und Zertifikat.
 • Erneuerte Zertifikate öffentlicher Zertifizierungsstellen werden ohne Rückfrage akzeptiert.
-• Neue Mitteilungen: Stromausfall, ablaufende Zertifikate, RAID-Arbeiten und ausstehender Neustart.
+• Neue Mitteilungen: Stromausfall, ablaufende Zertifikate, RAID-Arbeiten, ausstehender Neustart, unerwartet gestoppte VMs und Container sowie Cluster-Knoten, die offline sind.

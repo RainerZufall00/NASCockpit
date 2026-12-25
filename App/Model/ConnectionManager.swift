@@ -481,11 +481,13 @@ final class ConnectionManager {
         let ups: UPSInfo? = capabilities.contains(.ups) && NotificationPreferences.notifiesUPS ? try? await backend.upsStatus() : nil
         let certificates: [CertificateItem]? = capabilities.contains(.certificates) && NotificationPreferences.notifiesCertificates ? try? await backend.certificates() : nil
         let restart: PendingRestart? = NotificationPreferences.notifiesRestart ? try? await backend.restartHint() : nil
+        let cluster = await ClusterHealth.read(backend, profile: profile, previous: backgroundState.state(for: id).health)
         let threshold = NotificationPreferences.volumeThreshold
         let events = await backgroundState.update(id) { entry in
             let result = HealthEventDetector.evaluate(
                 previous: entry.health, snapshot: snapshot, updates: updates, containers: containers,
-                backups: backups, ups: ups, certificates: certificates, pendingRestart: restart, volumeFullThreshold: threshold
+                backups: backups, ups: ups, certificates: certificates, pendingRestart: restart,
+                guests: cluster.guests, explainedStops: cluster.explainedStops, nodes: cluster.nodes, volumeFullThreshold: threshold
             )
             entry.health = result.state
             entry.lastRun = .now

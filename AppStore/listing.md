@@ -29,7 +29,7 @@ Dein Homelab auf einen Blick
 Neu: Proxmox Backup Server. Status, Updates, Container, VMs und Backups deiner Synology-NAS und Proxmox-Hosts in einer App. Ohne Konto, ohne Tracking, ohne Relay.
 ```
 
-### Beschreibung (3868/4000)
+### Beschreibung (3936/4000)
 
 ```text
 NAS Cockpit bringt alle deine Synology-NAS und Proxmox-Hosts in eine native App für iPhone und iPad. Statt dich bei jeder Weboberfläche einzeln anzumelden und auf dem Touchscreen herumzuzoomen, siehst du auf einen Blick, was läuft, was ein Update braucht und welches Backup fehlgeschlagen ist.
@@ -53,7 +53,8 @@ SYNOLOGY DSM 7.2 UND NEUER
 PROXMOX VE
 • Anmeldung mit Passwort und TOTP, API-Token oder OpenID Connect – Passkeys funktionieren.
 • VMs und Container im ganzen Cluster: starten, herunterfahren, stoppen, neu starten, Snapshots.
-• Backup-Jobs mit „Jetzt sichern“, Host-Updates mit Hinweis auf einen nötigen Neustart, Journal und Anmeldeprotokoll.
+• Einzelne Gäste oder ganze Backup-Jobs sofort sichern, vorhandene Backups ansehen.
+• Aufgaben mit vollständigem Protokoll, Host-Updates mit Hinweis auf einen nötigen Neustart, Journal.
 • „Shell öffnen“ übergibt Host oder Gast an deine Terminal-App, etwa WebSSH, Termius, Blink oder Prompt.
 
 PROXMOX BACKUP SERVER
@@ -105,7 +106,7 @@ https://github.com/RainerZufall00/NASCockpit
 https://rainerzufall00.github.io/NASCockpit/privacy#deutsch
 ```
 
-### Neuerungen in dieser Version (1278/4000) – erst ab dem zweiten Update
+### Neuerungen in dieser Version (1738/4000) – erst ab dem zweiten Update
 
 ```text
 NEU: PROXMOX BACKUP SERVER
@@ -120,13 +121,17 @@ SYNOLOGY
 • Container Manager: Ports, Ordner und Variablen je Container, Netzwerke, Images laden und aufräumen.
 
 PROXMOX VE
+• Einzelne VMs und Container sofort sichern, Speicher und Modus wählbar, und ihre vorhandenen Backups ansehen.
+• Alle Aufgaben des Clusters mit vollständigem Protokoll; laufende Aufgaben abbrechen.
+• Snapshots, Backups und Aufgaben direkt aus der Liste öffnen: Gast gedrückt halten.
+• „Jetzt sichern“ für Backup-Jobs klappt auch mit API-Token und startet im Cluster auf allen Knoten.
 • Hinweis, wenn der Host nach einem Kernel-Update neu starten muss.
 • Anleitung mit direkten Links, um statt root einen eigenen Benutzer mit API-Token zu verwenden.
 
 FÜR ALLE SERVER
 • Server nachträglich bearbeiten: Name, Adressen, Konto und Zertifikat.
 • Erneuerte Zertifikate öffentlicher Zertifizierungsstellen werden ohne Rückfrage akzeptiert.
-• Neue Mitteilungen: Stromausfall, ablaufende Zertifikate, RAID-Arbeiten und ausstehender Neustart.
+• Neue Mitteilungen: Stromausfall, ablaufende Zertifikate, RAID-Arbeiten, ausstehender Neustart, unerwartet gestoppte VMs und Container sowie Cluster-Knoten, die offline sind.
 ```
 
 ## English (U.S.) (en-US)
@@ -149,7 +154,7 @@ Your homelab at a glance
 New: Proxmox Backup Server. Status, updates, containers, VMs and backups of your Synology NAS and Proxmox hosts in one app. No account, no tracking, no relay.
 ```
 
-### Description (3484/4000)
+### Description (3541/4000)
 
 ```text
 NAS Cockpit brings every Synology NAS and Proxmox host you run into one native app for iPhone and iPad. Instead of signing in to each web interface and pinching and zooming on a touch screen, you see at a glance what's running, what needs an update and which backup failed.
@@ -173,7 +178,8 @@ SYNOLOGY DSM 7.2 AND LATER
 PROXMOX VE
 • Sign in with password and TOTP, an API token or OpenID Connect – passkeys work.
 • VMs and containers across the cluster: start, shut down, stop, reboot, snapshots.
-• Backup jobs with Back Up Now, host updates with a hint when a restart is needed, journal and sign-in log.
+• Back up single guests or run whole backup jobs now, see existing backups.
+• Tasks with their full log, host updates with a hint when a restart is needed, journal.
 • Open Shell hands the host or guest over to your terminal app, such as WebSSH, Termius, Blink or Prompt.
 
 PROXMOX BACKUP SERVER
@@ -224,7 +230,7 @@ https://github.com/RainerZufall00/NASCockpit
 https://rainerzufall00.github.io/NASCockpit/privacy
 ```
 
-### What's New in This Version (1177/4000) – only from the second version on
+### What's New in This Version (1622/4000) – only from the second version on
 
 ```text
 NEW: PROXMOX BACKUP SERVER
@@ -239,18 +245,22 @@ SYNOLOGY
 • Container Manager: ports, folders and variables of each container, networks, pull and clean up images.
 
 PROXMOX VE
+• Back up single VMs and containers right away, with a choice of storage and mode, and see their existing backups.
+• All tasks of the cluster with their full log; stop running tasks.
+• Open snapshots, backups and tasks straight from the list: touch and hold a guest.
+• Back Up Now for backup jobs also works with an API token, and starts on every node of a cluster.
 • A hint when the host needs a restart after a kernel update.
 • A guide with direct links for using a dedicated user with an API token instead of root.
 
 FOR EVERY SERVER
 • Edit a server later: name, addresses, account and certificate.
 • Renewed certificates from public authorities are accepted without asking again.
-• New notifications: power failure, expiring certificates, RAID work and a pending restart.
+• New notifications: power failure, expiring certificates, RAID work, a pending restart, VMs and containers that stopped unexpectedly, and cluster nodes that are offline.
 ```
 
 ## App Review Information
 
-### Notes (2970/4000)
+### Notes (3022/4000)
 
 ```text
 No account, no login to any service of ours, no user-generated content, no In-App Purchases. The app is a client for servers the user runs at home (Synology NAS, Proxmox VE, Proxmox Backup Server). Because reviewers have no such server, the app has a built-in demo with fictional servers.
@@ -273,7 +283,7 @@ PERMISSIONS
 - Local Network: to reach the NAS in the user's home network.
 - Photos (add only): asked when the user saves a picture or video from the NAS to Photos. Uploads use the system photo picker, which needs no permission.
 - Face ID: to unlock saved credentials and to confirm critical actions.
-- Notifications (only if the user turns on background refresh in Settings): local notifications about storage problems, new updates, crashed containers, failed backups, power failures and expiring certificates.
+- Notifications (only if the user turns on background refresh in Settings): local notifications about storage problems, new updates, crashed containers, failed backups, power failures, expiring certificates, and stopped VMs or offline nodes of a Proxmox cluster.
 
 EXTERNAL SERVICES
 - The user's own Synology DSM, Proxmox VE and Proxmox Backup Server systems, over HTTPS (HTTP is only allowed for private network addresses).

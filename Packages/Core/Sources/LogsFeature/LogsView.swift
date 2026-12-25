@@ -42,6 +42,8 @@ public final class LogsViewModel {
     public let sources: [LogSource]
     /// Hyper Backup: only this task's entries.
     public let backupTask: String?
+    /// Tasks: only those of the guest with this number.
+    public let guest: Int?
     public var searchText = ""
     public var timeframe: Timeframe
     public var levels: Set<LogLevel> = Set(LogLevel.allCases)
@@ -57,14 +59,15 @@ public final class LogsViewModel {
     @ObservationIgnored private var generation = 0
     private let pageSize = 100
 
-    public init(backend: any ServerBackend, sources: [LogSource] = [.system, .connection], backupTask: String? = nil) {
+    public init(backend: any ServerBackend, sources: [LogSource] = [.system, .connection], backupTask: String? = nil, guest: Int? = nil) {
         self.backend = backend
         self.sources = sources.isEmpty ? [.system] : sources
         self.backupTask = backupTask
+        self.guest = guest
         let first = self.sources[0]
         source = first
         // Backups run nightly: a day is often just one run.
-        timeframe = first == .backup ? .lastWeek : .lastDay
+        timeframe = [.backup, .tasks].contains(first) ? .lastWeek : .lastDay
     }
 
     public var filterKey: FilterKey {
@@ -100,7 +103,8 @@ public final class LogsViewModel {
             levels: levels,
             from: timeframe.startDate(),
             to: nil,
-            backupTask: backupTask
+            backupTask: backupTask,
+            guest: guest
         )
         do {
             let page = try await backend.logs(query)
@@ -138,12 +142,17 @@ public final class LogsViewModel {
 public struct LogsView: View {
     @State private var model: LogsViewModel
 
+    let serverName: String
     let backupTitle: LocalizedStringKey
 
     /// `sources`: the logs this NAS offers; with more than one, a picker switches between them.
     /// `backupTitle`: name of the backup log (Hyper Backup on DSM, backup tasks on Proxmox).
-    public init(backend: any ServerBackend, sources: [LogSource] = [.system, .connection], backupTask: String? = nil, backupTitle: LocalizedStringKey = "Hyper Backup") {
-        _model = State(initialValue: LogsViewModel(backend: backend, sources: sources, backupTask: backupTask))
+    public init(
+        backend: any ServerBackend, serverName: String, sources: [LogSource] = [.system, .connection], backupTask: String? = nil,
+        guest: Int? = nil, backupTitle: LocalizedStringKey = "Hyper Backup"
+    ) {
+        _model = State(initialValue: LogsViewModel(backend: backend, sources: sources, backupTask: backupTask, guest: guest))
+        self.serverName = serverName
         self.backupTitle = backupTitle
     }
 
@@ -189,7 +198,7 @@ public struct LogsView: View {
             }
         }
         .searchable(text: $model.searchText, prompt: Text("Search logs"))
-        .navigationTitle(model.backupTask.map { Text(verbatim: $0) } ?? (model.sources == [.backup] ? Text(backupTitle) : Text("Logs")))
+        .navigationTitle(title)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -225,11 +234,20 @@ public struct LogsView: View {
         }
     }
 
+    private var title: Text {
+        if let task = model.backupTask { return Text(verbatim: task) }
+        switch model.sources {
+        case [.backup]: return Text(backupTitle)
+        case [.tasks]: return Text(LogSource.tasks.title)
+        default: return Text("Logs")
+        }
+    }
+
     @ViewBuilder
     private func row(_ entry: LogEntry) -> some View {
         if let taskID = entry.taskID {
             NavigationLink {
-                TaskLogView(backend: model.backend, taskID: taskID, title: entry.message)
+                TaskLogView(backend: model.backend, serverName: serverName, taskID: taskID, title: entry.message)
             } label: {
                 LogRow(entry: entry)
             }
@@ -246,6 +264,7 @@ extension LogSource {
         case .system: "System"
         case .connection: "Connections"
         case .backup: "Hyper Backup"
+        case .tasks: "Tasks"
         }
     }
 }
@@ -313,6 +332,6 @@ struct LogRow: View {
 
 #Preview {
     NavigationStack {
-        LogsView(backend: MockBackend.preview())
+        LogsView(backend: MockBackend.preview(), serverName: "Home NAS")
     }
 }

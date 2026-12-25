@@ -374,8 +374,7 @@ struct MainSplitView: View {
                     case .security:
                         SecurityAdvisorView(backend: backend, serverName: profile.name)
                     case .logs:
-                        LogsView(backend: backend, sources: (manager.runtime[id]?.capabilities.contains(.backupLogs) ?? false)
-                                 ? [.system, .connection, .backup] : [.system, .connection],
+                        LogsView(backend: backend, serverName: profile.name, sources: logSources(profile.backend, manager.runtime[id]?.capabilities ?? []),
                                  backupTitle: logTitle(profile.backend))
                     case .controlPanel:
                         ControlPanelView(backend: backend, serverName: profile.name, capabilities: manager.runtime[id]?.capabilities ?? [])
@@ -395,6 +394,12 @@ private func backupProduct(_ kind: BackendKind) -> BackupProduct {
     case .proxmox: .proxmox
     case .proxmoxBackup: .backupServer
     }
+}
+
+/// Proxmox VE lists its backups among the tasks.
+private func logSources(_ kind: BackendKind, _ capabilities: Set<Capability>) -> [LogSource] {
+    guard capabilities.contains(.backupLogs) else { return [.system, .connection] }
+    return [.system, .connection, kind == .proxmox ? .tasks : .backup]
 }
 
 private func logTitle(_ kind: BackendKind) -> LocalizedStringKey {

@@ -49,7 +49,7 @@ public struct BackupTask: Identifiable, Sendable, Hashable {
     public var targetOnline: Bool?
     /// A run removes old backups by rule (prune jobs of the Backup Server).
     public var deletesBackups: Bool
-    /// The running or last run, for `ServerBackend.taskLog` (Backup Server).
+    /// The running or last run, for `ServerBackend.taskLog` (Proxmox).
     public var lastTaskID: String?
 
     public init(

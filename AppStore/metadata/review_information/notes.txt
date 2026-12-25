@@ -18,7 +18,7 @@ PERMISSIONS
 - Local Network: to reach the NAS in the user's home network.
 - Photos (add only): asked when the user saves a picture or video from the NAS to Photos. Uploads use the system photo picker, which needs no permission.
 - Face ID: to unlock saved credentials and to confirm critical actions.
-- Notifications (only if the user turns on background refresh in Settings): local notifications about storage problems, new updates, crashed containers, failed backups, power failures and expiring certificates.
+- Notifications (only if the user turns on background refresh in Settings): local notifications about storage problems, new updates, crashed containers, failed backups, power failures, expiring certificates, and stopped VMs or offline nodes of a Proxmox cluster.
 
 EXTERNAL SERVICES
 - The user's own Synology DSM, Proxmox VE and Proxmox Backup Server systems, over HTTPS (HTTP is only allowed for private network addresses).

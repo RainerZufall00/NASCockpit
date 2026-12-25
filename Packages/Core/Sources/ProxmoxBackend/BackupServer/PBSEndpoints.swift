@@ -42,11 +42,6 @@ enum PBSEndpoints {
         PVEEndpoint(.get, "\(host)/tasks", params: ["running": "1", "typefilter": "garbage_collection"])
     }
 
-    /// `start` counts from 1. The answer's `total` is the length of the whole log.
-    static func taskLog(_ upid: String, start: Int, limit: Int) -> PVEEndpoint<[SyslogLineDTO]> {
-        PVEEndpoint(.get, "\(host)/tasks/\(PVEEndpoints.escape(upid))/log", params: ["start": String(start), "limit": String(limit)], timeout: 30)
-    }
-
     // MARK: Datastores
 
     static var usage: PVEEndpoint<[PBSUsageDTO]> { PVEEndpoint(.get, "status/datastore-usage", timeout: 20) }

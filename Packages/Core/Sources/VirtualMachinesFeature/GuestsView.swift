@@ -3,6 +3,7 @@ import Observation
 import Domain
 import DesignSystem
 import DemoBackend
+import LogsFeature
 
 @MainActor
 @Observable
@@ -11,6 +12,7 @@ public final class GuestsViewModel {
     public private(set) var isLoading = false
     public private(set) var error: BackendError?
     public private(set) var denied: Set<WriteAction> = []
+    public private(set) var capabilities: Set<Capability> = []
     public var searchText = ""
 
     @ObservationIgnored let backend: any ServerBackend
@@ -54,6 +56,7 @@ public final class GuestsViewModel {
             if mapped != .cancelled { self.error = mapped }
         }
         denied = await backend.deniedActions()
+        capabilities = await backend.capabilities()
     }
 
     /// Refreshes while a guest is between states, so CPU and uptime move.
@@ -62,6 +65,57 @@ public final class GuestsViewModel {
             try? await Task.sleep(for: .seconds(10))
             guard !Task.isCancelled else { return }
             await load()
+        }
+    }
+}
+
+/// A page about one guest, reachable from its row and from its details.
+struct GuestPage: Identifiable, Hashable {
+    enum Area: Hashable, CaseIterable {
+        case snapshots, backups, tasks
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .snapshots: "Snapshots"
+            case .backups: "Backups"
+            case .tasks: "Tasks"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .snapshots: "camera.on.rectangle"
+            case .backups: "externaldrive.badge.timemachine"
+            case .tasks: "list.bullet.rectangle"
+            }
+        }
+
+        /// What this server and this guest support. A template takes no snapshots.
+        static func available(for guest: VirtualGuest, _ capabilities: Set<Capability>) -> [Area] {
+            allCases.filter { area in
+                switch area {
+                case .snapshots: capabilities.contains(.guestSnapshots) && !guest.isTemplate
+                case .backups, .tasks: capabilities.contains(.guestBackups)
+                }
+            }
+        }
+    }
+
+    let area: Area
+    let guest: VirtualGuest
+    var id: Self { self }
+}
+
+struct GuestPageView: View {
+    let backend: any ServerBackend
+    let serverName: String
+    let page: GuestPage
+
+    var body: some View {
+        switch page.area {
+        case .snapshots: GuestSnapshotsView(backend: backend, guest: page.guest, serverName: serverName)
+        case .backups: GuestBackupsView(backend: backend, guest: page.guest, serverName: serverName)
+        case .tasks: LogsView(backend: backend, serverName: serverName, sources: [.tasks], guest: page.guest.vmid)
         }
     }
 }
@@ -129,6 +183,7 @@ struct PendingGuestAction: Identifiable, Equatable {
 public struct GuestsView: View {
     @State private var model: GuestsViewModel
     @State private var pending: PendingGuestAction?
+    @State private var opened: GuestPage?
     @Environment(OperationCenter.self) private var center
     private let title: LocalizedStringKey
     private let shellHost: String?
@@ -178,6 +233,9 @@ public struct GuestsView: View {
         }
         .searchable(text: $model.searchText, prompt: Text("Search by name, ID or tag"))
         .navigationTitle(title)
+        .navigationDestination(item: $opened) { page in
+            GuestPageView(backend: model.backend, serverName: model.serverName, page: page)
+        }
         .refreshable { await model.load() }
         .task { await model.load() }
         .task { await model.pollWhileVisible() }
@@ -190,13 +248,20 @@ public struct GuestsView: View {
         let operation = kinds.compactMap { center.visible($0, on: model.serverID) }.max { $0.createdAt < $1.createdAt }
         let allowed = !model.denied.contains(.guestControl)
         let actions = allowed && !busy ? GuestAction.available(for: guest) : []
+        let areas = GuestPage.Area.available(for: guest, model.capabilities)
         return NavigationLink {
-            GuestDetailView(backend: model.backend, guest: guest, serverName: model.serverName, actions: actions, shellHost: shellHost, run: run)
+            GuestDetailView(backend: model.backend, guest: guest, serverName: model.serverName, actions: actions, areas: areas, shellHost: shellHost, run: run)
         } label: {
             GuestRow(guest: guest, operation: operation)
         }
         .swipeActions(edge: .trailing) { buttons(guest, actions) }
-        .contextMenu { buttons(guest, actions) }
+        .swipeActions(edge: .leading) {
+            if areas.contains(.snapshots) { pageButton(.snapshots, guest).tint(.teal) }
+        }
+        .contextMenu {
+            Section { buttons(guest, actions) }
+            Section { ForEach(areas, id: \.self) { pageButton($0, guest) } }
+        }
         .confirmationDialog(
             pending?.title ?? "",
             isPresented: Binding(get: { pending?.guest.id == guest.id }, set: { if !$0 { pending = nil } }),
@@ -207,6 +272,10 @@ public struct GuestsView: View {
         } message: { action in
             Text(action.message(serverName: model.serverName))
         }
+    }
+
+    private func pageButton(_ area: GuestPage.Area, _ guest: VirtualGuest) -> some View {
+        Button(area.title, systemImage: area.symbol) { opened = GuestPage(area: area, guest: guest) }
     }
 
     @ViewBuilder
@@ -320,11 +389,11 @@ struct GuestDetailView: View {
     let guest: VirtualGuest
     let serverName: String
     let actions: [GuestAction]
+    let areas: [GuestPage.Area]
     var shellHost: String?
     let run: (PendingGuestAction) -> Void
 
     @State private var addresses: [String]?
-    @State private var supportsSnapshots = false
     // The list's dialog sits on a row that is off screen while this page is shown: ask here.
     @State private var pending: PendingGuestAction?
     @Environment(\.openURL) private var openURL
@@ -369,15 +438,19 @@ struct GuestDetailView: View {
                     Text(item.message(serverName: serverName))
                 }
             }
-            if supportsSnapshots, !guest.isTemplate {
+            if !areas.isEmpty {
                 Section {
-                    NavigationLink {
-                        GuestSnapshotsView(backend: backend, guest: guest, serverName: serverName)
-                    } label: {
-                        Label("Snapshots", systemImage: "camera.on.rectangle")
+                    ForEach(areas, id: \.self) { area in
+                        NavigationLink {
+                            GuestPageView(backend: backend, serverName: serverName, page: GuestPage(area: area, guest: guest))
+                        } label: {
+                            Label(area.title, systemImage: area.symbol)
+                        }
                     }
                 } footer: {
-                    Text("Take a snapshot before an update; roll back if something breaks.")
+                    if areas.contains(.snapshots) {
+                        Text("Take a snapshot before an update; roll back if something breaks. It stays on the storage of the guest and does not replace a backup.")
+                    }
                 }
             }
             if guest.status.isRunning {
@@ -421,7 +494,6 @@ struct GuestDetailView: View {
         }
         .navigationTitle(guest.name)
         .navigationBarTitleDisplayMode(.inline)
-        .task { supportsSnapshots = await backend.capabilities().contains(.guestSnapshots) }
     }
 }
 

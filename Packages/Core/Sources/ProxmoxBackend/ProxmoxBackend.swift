@@ -46,7 +46,7 @@ public actor ProxmoxBackend: ProxmoxHost {
     }
 
     /// Everything a Proxmox host offers in this app. Fixed: the API has no feature catalog.
-    public static let capabilitySet: Set<Capability> = [.dashboard, .vms, .guestSnapshots, .backup, .backupLogs, .logs, .settings, .power]
+    public static let capabilitySet: Set<Capability> = [.dashboard, .vms, .guestSnapshots, .guestBackups, .backup, .backupLogs, .logs, .settings, .power]
 
     public func capabilities() async -> Set<Capability> {
         await connection.state.isConnected ? Self.capabilitySet : []
@@ -131,14 +131,11 @@ public actor ProxmoxBackend: ProxmoxHost {
 
     public func logs(_ query: LogQuery) async throws -> LogPage {
         try await read {
-            let node = try await self.connection.node()
             switch query.source {
-            case .backup:
-                // Newest first, like Proxmox's task list.
-                let tasks = try await self.connection.call(PVEEndpoints.Node.tasks(node, type: "vzdump", limit: query.offset + query.limit))
-                let page = Array(tasks.dropFirst(query.offset).prefix(query.limit))
-                return PVEMapping.backupLog(page, query: query)
+            case .backup, .tasks:
+                return try await self.taskList(query)
             case .system, .connection:
+                let node = try await self.connection.node()
                 let service = query.source == .connection ? "pvedaemon" : nil
                 let result = try await self.connection.callWithTotal(
                     PVEEndpoints.Node.syslog(node, start: query.offset, limit: query.limit, since: query.from, until: query.to, service: service)
@@ -146,6 +143,54 @@ public actor ProxmoxBackend: ProxmoxHost {
                 return PVEMapping.logPage(result.value, total: result.total, query: query, onlyAuthentication: query.source == .connection)
             }
         }
+    }
+
+    /// The task lists of all nodes that answer, as one, newest first. Every node keeps its own.
+    private func taskList(_ query: LogQuery) async throws -> LogPage {
+        let nodes = try await onlineNodes()
+        let end = query.offset + query.limit
+        async let guests = try? connection.call(PVEEndpoints.Cluster.guests)
+        let lists = await perNode(nodes) {
+            PVEEndpoints.Node.tasks(
+                $0, type: query.source == .backup ? "vzdump" : nil, guest: query.guest, onlyProblems: !query.levels.contains(.info),
+                since: query.from, until: query.to, limit: end
+            )
+        }
+        // One answer is enough: another node may be busy or shutting down.
+        let answers = lists.values.compactMap { try? $0.get() }
+        if answers.isEmpty, case .failure(let error)? = lists.values.first { throw error }
+        let all = answers.joined().sorted { ($0.starttime ?? 0) > ($1.starttime ?? 0) }
+        let names = Dictionary((await guests ?? []).compactMap { guest in guest.vmid.flatMap { id in guest.name.map { (id, $0) } } }, uniquingKeysWith: { first, _ in first })
+        return PVEMapping.taskLog(Array(all.dropFirst(query.offset).prefix(query.limit)), names: names, showsNode: nodes.count > 1, hasMore: all.count > end, query: query)
+    }
+
+    /// Asks several nodes at the same time.
+    private func perNode<R: Decodable & Sendable>(_ nodes: [String], _ endpoint: (String) -> PVEEndpoint<R>) async -> [String: Result<R, any Error>] {
+        await withTaskGroup(of: (String, Result<R, any Error>).self) { group in
+            for node in nodes {
+                let endpoint = endpoint(node), connection = connection
+                group.addTask {
+                    do { return (node, .success(try await connection.call(endpoint))) } catch { return (node, .failure(error)) }
+                }
+            }
+            var answers: [String: Result<R, any Error>] = [:]
+            for await (node, answer) in group { answers[node] = answer }
+            return answers
+        }
+    }
+
+    public func taskLog(_ id: String, from line: Int?, limit: Int) async throws -> TaskLogPage {
+        try await read { try await self.connection.taskLog(id, node: try self.node(of: id), from: line, limit: limit) }
+    }
+
+    /// Everyone may stop their own tasks, others need `Sys.Modify`: a 403 says nothing about the next task.
+    public func stopTask(_ id: String) async throws {
+        try await write(nil) { _ = try await self.connection.call(PVEEndpoints.Node.stopTask(try self.node(of: id), upid: id)) }
+    }
+
+    private func node(of upid: String) throws -> String {
+        guard upid.hasPrefix("UPID:"), let node = PVEUPID(upid).node else { throw PVEError.auth(.notSupported) }
+        return node
     }
 
     // MARK: Virtual machines and containers
@@ -186,6 +231,63 @@ public actor ProxmoxBackend: ProxmoxHost {
             let upid = try await self.connection.call(endpoint)
             try await self.connection.waitForTask(upid, progress: progress)
             progress(1)
+        }
+    }
+
+    // MARK: Backups of one guest
+
+    public func backups(of guest: VirtualGuest) async throws -> GuestBackupOverview {
+        try await read {
+            async let runs = try? self.connection.call(PVEEndpoints.Node.tasks(guest.node, type: "vzdump", guest: guest.vmid, limit: 1))
+            let storages = try await self.connection.call(PVEEndpoints.Node.storage(guest.node)).filter(\.holdsBackups)
+            let reachable = storages.filter { $0.active?.boolValue ?? true }
+            let connection = self.connection
+            let lists = await withTaskGroup(of: (String, [ContentDTO]?).self) { group in
+                for storage in reachable {
+                    group.addTask {
+                        (storage.storage, try? await connection.call(PVEEndpoints.Node.backupContent(guest.node, storage: storage.storage, guest: guest.vmid)))
+                    }
+                }
+                var answers: [String: [ContentDTO]] = [:]
+                for await (storage, list) in group { answers[storage] = list }
+                return answers
+            }
+            return GuestBackupOverview(
+                backups: lists.flatMap { PVEMapping.guestBackups($1, storage: $0) }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) },
+                storages: reachable.map(PVEMapping.backupStorage),
+                unreadableStorages: storages.map(\.storage).filter { lists[$0] == nil }.sorted(),
+                lastRun: (await runs)?.first.flatMap(PVEMapping.backupRun)
+            )
+        }
+    }
+
+    /// Rights depend on the storage (`Datastore.AllocateSpace`) and the guest (`VM.Backup`).
+    public func backUp(_ guest: VirtualGuest, options: GuestBackupOptions) async throws {
+        try await write(nil) {
+            let task = try await self.connection.call(PVEEndpoints.Node.vzdump(guest.node, params: PVEMapping.vzdumpParameters(guest, options)))
+            // Proxmox answers "OK" and does nothing when the guest is on another node by now.
+            guard task.value.hasPrefix("UPID:") else {
+                throw PVEError.taskFailed(String(localized: "“\(guest.name)” is no longer on “\(guest.node)”. Reload the list and try again."))
+            }
+        }
+    }
+
+    // MARK: Cluster
+
+    public func clusterNodes() async throws -> [ClusterNode] {
+        try await read {
+            try await self.connection.call(PVEEndpoints.Cluster.nodes).map { ClusterNode(name: $0.node, isOnline: $0.status != "offline") }
+        }
+    }
+
+    public func explainedStops(of guests: [VirtualGuest], since: Date) async throws -> Set<VirtualGuest.ID> {
+        try await read {
+            var explained: Set<VirtualGuest.ID> = []
+            for guest in guests {
+                let tasks = try await self.connection.call(PVEEndpoints.Node.tasks(guest.node, guest: guest.vmid, since: since, limit: 50))
+                if tasks.contains(where: { PVEMapping.explainsStop($0.type ?? "") }) { explained.insert(guest.id) }
+            }
+            return explained
         }
     }
 
@@ -263,9 +365,11 @@ public actor ProxmoxBackend: ProxmoxHost {
             switch control {
             case .start:
                 let job = try await self.connection.call(PVEEndpoints.Cluster.backupJob(id))
-                let node: String
-                if let jobNode = job.node { node = jobNode } else { node = try await self.connection.node() }
-                _ = try await self.connection.call(PVEEndpoints.Node.vzdump(node, params: job.replayParameters))
+                // Each node only backs up its own guests, so a job for all nodes has to start on every one of them.
+                let nodes = if let node = job.node { [node] } else { try await self.onlineNodes() }
+                for node in nodes {
+                    _ = try await self.connection.call(PVEEndpoints.Node.vzdump(node, params: job.replayParameters))
+                }
             case .cancel:
                 for node in try await self.onlineNodes() {
                     let tasks = (try? await self.connection.call(PVEEndpoints.Node.tasks(node, type: "vzdump", limit: 20))) ?? []
@@ -296,12 +400,13 @@ public actor ProxmoxBackend: ProxmoxHost {
         }
     }
 
-    /// Maps errors and remembers 403 so the UI can hide the action for this host.
-    private func write(_ action: WriteAction, _ body: () async throws -> Void) async throws {
+    /// Maps errors and remembers 403 so the UI can hide the action for this host. `nil`: the rights differ from guest
+    /// to guest or task to task, so a 403 says nothing about the next one.
+    private func write(_ action: WriteAction?, _ body: () async throws -> Void) async throws {
         do {
             try await body()
         } catch PVEError.permissionDenied {
-            denied.insert(action)
+            if let action { denied.insert(action) }
             throw BackendError.actionNotPermitted
         } catch {
             throw PVEError.backendError(from: error)

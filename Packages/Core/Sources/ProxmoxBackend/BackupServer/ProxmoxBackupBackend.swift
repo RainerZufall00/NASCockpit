@@ -217,7 +217,7 @@ public actor ProxmoxBackupBackend: ProxmoxHost {
     public func logs(_ query: LogQuery) async throws -> LogPage {
         try await read {
             switch query.source {
-            case .backup:
+            case .backup, .tasks:
                 PBSMapping.taskLog(try await self.connection.call(PBSEndpoints.tasks(start: query.offset, limit: query.limit)), query: query)
             case .system, .connection:
                 try await self.journal(query)
@@ -226,18 +226,11 @@ public actor ProxmoxBackupBackend: ProxmoxHost {
     }
 
     public func taskLog(_ id: String, from line: Int?, limit: Int) async throws -> TaskLogPage {
-        try await read {
-            // Asked first: a task that ends in between only means one more look, not a missing last line.
-            let status = try? await self.connection.call(PVEEndpoints.Node.taskStatus(PBSEndpoints.node, upid: id))
-            var start = line ?? 1
-            if line == nil {
-                let total = try await self.connection.callWithTotal(PBSEndpoints.taskLog(id, start: 1, limit: 1)).total ?? 0
-                start = max(1, total - limit + 1)
-            }
-            let (list, total) = try await self.connection.callWithTotal(PBSEndpoints.taskLog(id, start: start, limit: limit))
-            let lines = list.enumerated().map { TaskLogPage.Line(id: $1.n ?? start + $0, raw: $1.t ?? "") }
-            return TaskLogPage(lines: lines, total: total ?? lines.last?.id ?? 0, isRunning: status.map { !$0.isFinished } ?? false)
-        }
+        try await read { try await self.connection.taskLog(id, node: PBSEndpoints.node, from: line, limit: limit) }
+    }
+
+    public func stopTask(_ id: String) async throws {
+        try await write(nil) { _ = try await self.connection.call(PVEEndpoints.Node.stopTask(PBSEndpoints.node, upid: id)) }
     }
 
     /// The API numbers the lines from the oldest one on, so the newest page needs their count first. After that, the

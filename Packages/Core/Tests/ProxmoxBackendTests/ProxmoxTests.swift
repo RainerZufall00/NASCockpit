@@ -295,7 +295,8 @@ struct ProxmoxDataTests {
         // Proxmox returns these as objects; vzdump wants property strings again.
         #expect(run.params["performance"] == "max-workers=16")
         #expect(run.params["fleecing"] == "enabled=0")
-        #expect(run.params["job-id"] == "backup-5f3a1c2d-1e2f")
+        // Proxmox refuses it from everyone but root@pam.
+        #expect(run.params["job-id"] == nil)
         #expect(run.params["schedule"] == nil)
         #expect(run.params["id"] == nil)
 

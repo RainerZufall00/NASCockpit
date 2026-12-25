@@ -23,6 +23,8 @@ public actor MockBackend: ServerBackend {
     private var projectList: [ComposeProject]
     private var guestList: [VirtualGuest]
     private var guestSnapshots: [String: [GuestSnapshot]] = DemoData.guestSnapshots()
+    private var guestBackups: [String: [GuestBackup]] = DemoData.guestBackups()
+    private var guestBackupRuns: [String: GuestBackupRun] = [:]
     private var updatePolicy: UpdatePolicy = .importantOnly
     private var userList: [NASUser] = DemoData.users
     private var sshEnabled = false
@@ -246,6 +248,51 @@ public actor MockBackend: ServerBackend {
         guestSnapshots[guest.id]?.removeAll { $0.name == snapshot }
     }
 
+    public func backups(of guest: VirtualGuest) async throws -> GuestBackupOverview {
+        try requireConnection()
+        guard spec.capabilities.contains(.guestBackups) else { throw BackendError.notSupported }
+        try await Task.sleep(for: latency)
+        return GuestBackupOverview(
+            backups: (guestBackups[guest.id] ?? []).sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) },
+            storages: DemoData.backupStorages, lastRun: guestBackupRuns[guest.id]
+        )
+    }
+
+    public func backUp(_ guest: VirtualGuest, options: GuestBackupOptions) async throws {
+        try requireConnection()
+        guard guestBackupRuns[guest.id]?.isRunning != true else { throw BackendError.operationFailed("can't lock file - got timeout") }
+        try await simulate(seconds: 0.5)
+        let started = Date.now
+        let taskID = "demo/vzdump/\(guest.id)/\(Int(started.timeIntervalSince1970))"
+        guestBackupRuns[guest.id] = GuestBackupRun(taskID: taskID, started: started)
+        Task { await self.finishBackup(of: guest, options: options, taskID: taskID, started: started) }
+    }
+
+    /// The backup keeps running on the "host" while the app does something else.
+    private func finishBackup(of guest: VirtualGuest, options: GuestBackupOptions, taskID: String, started: Date) async {
+        try? await Task.sleep(for: .seconds(8 * actionDuration))
+        guard guestBackupRuns[guest.id]?.taskID == taskID, guestBackupRuns[guest.id]?.isRunning == true else { return }
+        guestBackupRuns[guest.id]?.result = .success
+        guestBackups[guest.id, default: []].append(GuestBackup(
+            id: taskID, storage: options.storage, date: started, sizeBytes: guest.maxDiskBytes.map { $0 / 3 },
+            notes: options.notes.isEmpty ? guest.name : options.notes, isProtected: options.isProtected
+        ))
+    }
+
+    public func stopTask(_ id: String) async throws {
+        try requireConnection()
+        try await simulate(seconds: 0.5)
+        guard let guest = guestBackupRuns.first(where: { $0.value.taskID == id && $0.value.isRunning })?.key else { return }
+        guestBackupRuns[guest]?.result = .cancelled
+        guestBackupRuns[guest]?.message = "interrupted by signal"
+    }
+
+    public func clusterNodes() async throws -> [ClusterNode] {
+        try requireConnection()
+        guard spec.profile.backend == .proxmox else { throw BackendError.notSupported }
+        return [ClusterNode(name: "pve", isOnline: true)]
+    }
+
     public func guestAddresses(_ guest: VirtualGuest) async throws -> [String] {
         try requireConnection()
         try await Task.sleep(for: latency)
@@ -260,6 +307,7 @@ public actor MockBackend: ServerBackend {
         case .system: Self.generatedLogs().filter { $0.category != "Connection" }
         case .connection: Self.generatedLogs().filter { $0.category == "Connection" }
         case .backup where spec.profile.backend == .proxmoxBackup: Self.generatedTaskLog(tasks: backups)
+        case .tasks: DemoData.hostTasks(guests: guestList).filter { query.guest == nil || $0.guest == query.guest }.map(\.entry)
         case .backup: Self.generatedBackupLogs(tasks: backups)
         }
         let keyword = query.keyword?.lowercased()
@@ -785,9 +833,12 @@ public actor MockBackend: ServerBackend {
         try requireConnection()
         try await Task.sleep(for: latency)
         let task = backups.first { $0.lastTaskID == id }
-        let lines = DemoData.taskLog(warnings: task?.lastResult == .partial, endedAt: task?.lastBackup ?? .now)
+        let run = guestBackupRuns.values.first { $0.taskID == id }
+        let lines = spec.profile.backend == .proxmox
+            ? DemoData.backupLog(isRunning: run?.isRunning ?? false, message: run?.message)
+            : DemoData.taskLog(warnings: task?.lastResult == .partial, endedAt: task?.lastBackup ?? .now)
         let start = line ?? max(1, lines.count - limit + 1)
-        return TaskLogPage(lines: Array(lines.dropFirst(start - 1).prefix(limit)), total: lines.count, isRunning: false)
+        return TaskLogPage(lines: Array(lines.dropFirst(start - 1).prefix(limit)), total: lines.count, isRunning: run?.isRunning ?? false)
     }
 
     // MARK: Snapshot Replication

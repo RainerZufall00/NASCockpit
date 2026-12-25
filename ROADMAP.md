@@ -1,6 +1,6 @@
 # Roadmap
 
-Was für eine vollständige Companion-App für Synology DSM und Proxmox noch fehlt. Stand: 24. Dezember 2026.
+Was für eine vollständige Companion-App für Synology DSM und Proxmox noch fehlt. Stand: 25. Dezember 2026.
 Erledigt: Proxmox-Snapshots und Proxmox-Updates über die Shell (nicht mehr in dieser Liste).
 Noch an echter Hardware zu prüfen: Snapshots auf Speicher ohne Snapshot-Unterstützung und mit eingeschränkten Rechten.
 
@@ -14,7 +14,9 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 - [ ] Synology Virtual Machine Manager: Liste, Start, Herunterfahren, Neustart.
 - [ ] Proxmox: Anmeldung mit OpenID Connect (Redirect `nascockpit://oidc` beim Identity Provider erlauben).
 - [ ] Proxmox: Anmeldung mit Zwei-Faktor-Code (`NeedTFA` / `tfa-challenge`).
-- [ ] Proxmox: Backup-Liste und "Back Up Now" mit echten Jobs.
+- [ ] Proxmox: Backup-Liste und "Back Up Now" mit echten Jobs, auch mit einem API-Token.
+- [ ] Proxmox: einen Gast sofort sichern, Backups je Gast, Aufgaben mit Protokoll, laufende Aufgabe abbrechen.
+- [ ] Proxmox: Mitteilung, wenn ein Gast ohne Aufgabe stoppt (z. B. `kill` des QEMU-Prozesses) oder ein Knoten ausfällt.
 - [ ] Mitteilungen im Hintergrund auf dem iPhone (iOS entscheidet über den Zeitpunkt).
 - [ ] Sicherheitsberater: Status (`SYNO.Core.SecurityScan.Status` `system_get`) gegen DSM 7.2, auch während
   eines laufenden Scans (`sysProgress`, `startTime`, `runningItem`).
@@ -39,9 +41,9 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
     zu (bei Apple beantragen). Ohne geht das Paket nur direkt an die IP-Adresse des Servers; die App weist darauf hin.
   - [ ] DSM: `SYNO.Core.System` `info` mit `type=network` (Felder `nif`, `mac`, `mask`) ist UNVERIFIED.
 - [ ] **Mehr Mitteilungen**
-  - [ ] Proxmox: Gast unerwartet gestoppt.
-  - [ ] Proxmox: Knoten offline.
-  - [ ] Synology und Proxmox: Speicher fast voll (eigene Schwelle je Speicher).
+  - [x] Proxmox: Gast unerwartet gestoppt.
+  - [x] Proxmox: Knoten offline.
+  - [ ] Synology und Proxmox: Speicher fast voll mit eigener Schwelle je Speicher (eine gemeinsame gibt es).
   - [ ] Hyper Backup: Ziel länger als eine einstellbare Zeit offline.
 
 ## Synology
@@ -62,15 +64,14 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 ## Proxmox VE
 
 - [x] **Neustart nach Kernel-Update**: Hinweis auf dem Dashboard und unter Updates, mit Mitteilung.
-- [ ] **Backup pro Gast**: einen einzelnen Gast sofort sichern (`vzdump` mit `vmid`), Ziel-Speicher wählbar.
-- [ ] **Vorhandene Backups** je Gast auflisten (Speicherinhalt `content=backup`), mit Größe und Notiz.
+- [x] **Backup pro Gast**: einen einzelnen Gast sofort sichern (`vzdump` mit `vmid`), Ziel-Speicher wählbar.
+- [x] **Vorhandene Backups** je Gast auflisten (Speicherinhalt `content=backup`), mit Größe und Notiz.
 - [ ] **Speicher**: Zustand der ZFS-Pools, SMART-Werte der Laufwerke, Belegung je Speicher.
-- [ ] **Aufgaben**: laufende und letzte Aufgaben mit Protokoll, wie unten in der Proxmox-Weboberfläche.
+- [x] **Aufgaben**: laufende und letzte Aufgaben mit Protokoll, wie unten in der Proxmox-Weboberfläche.
 - [ ] **Diagramme pro Gast**: Verlauf von CPU, RAM und Netzwerk (`rrddata` je Gast).
 - [x] **Proxmox Backup Server** als eigener Servertyp: Datastores, Belegung, vorhandene Backups, Jobs.
 
-- [x] **Sicherheitsberater**: Ergebnis des letzten Scans je Kategorie, nicht bestandene Prüfungen und
-  "Scan Now" mit Fortschritt.
+- [x] **Sicherheitsberater** (Synology): Ergebnis des letzten Scans je Kategorie und nicht bestandene Prüfungen.
   - [ ] Mitteilung, wenn ein Scan neue Risiken findet (Hintergrundaktualisierung).
   - [ ] Sicherheitsstatus aller NAS in der Übersicht.
 

@@ -6,6 +6,7 @@ import DemoBackend
 /// Everything one task wrote while it ran. Opens at the end, where the result is, and follows a running task.
 public struct TaskLogView: View {
     let backend: any ServerBackend
+    let serverName: String
     let taskID: String
     let title: String
 
@@ -15,11 +16,15 @@ public struct TaskLogView: View {
     @State private var isLoading = false
     @State private var hasLoaded = false
     @State private var error: BackendError?
+    @State private var asksToStop = false
+    @State private var isStopping = false
+    @State private var stopError: BackendError?
 
     private let pageSize = 500
 
-    public init(backend: any ServerBackend, taskID: String, title: String) {
+    public init(backend: any ServerBackend, serverName: String, taskID: String, title: String) {
         self.backend = backend
+        self.serverName = serverName
         self.taskID = taskID
         self.title = title
     }
@@ -42,9 +47,14 @@ public struct TaskLogView: View {
                 if isRunning {
                     HStack(spacing: 8) {
                         ProgressView()
-                        Text("Still running").foregroundStyle(.secondary)
+                        Text(isStopping ? "Stopping…" : "Still running").foregroundStyle(.secondary)
+                        Spacer()
+                        stopButton
                     }
                     .font(.footnote)
+                    if let stopError {
+                        Text(stopError.localizedDescription).font(.footnote).foregroundStyle(.red)
+                    }
                 }
             }
             .padding()
@@ -74,6 +84,29 @@ public struct TaskLogView: View {
         }
         .refreshable { await loadNew() }
         .task { await follow() }
+    }
+
+    private var stopButton: some View {
+        Button("Stop Task…", role: .destructive) { asksToStop = true }
+            .buttonStyle(.bordered)
+            .disabled(isStopping)
+            .confirmationDialog("Stop this task?", isPresented: $asksToStop, titleVisibility: .visible) {
+                Button("Stop Task", role: .destructive) { Task { await stop() } }
+            } message: {
+                Text("“\(serverName)” aborts “\(title)” right away. What it has done so far may be incomplete.")
+            }
+    }
+
+    /// The log shows when the task has really ended.
+    private func stop() async {
+        isStopping = true
+        stopError = nil
+        do {
+            try await backend.stopTask(taskID)
+        } catch {
+            stopError = BackendError(error)
+            isStopping = false
+        }
     }
 
     /// The loaded lines; says so when earlier ones are missing.
@@ -159,6 +192,6 @@ struct TaskLogRow: View {
 
 #Preview {
     NavigationStack {
-        TaskLogView(backend: MockBackend.preview(DemoData.backupServerID), taskID: "demo/verify:v-1", title: "Verification · main")
+        TaskLogView(backend: MockBackend.preview(DemoData.backupServerID), serverName: "Backup Server", taskID: "demo/verify:v-1", title: "Verification · main")
     }
 }

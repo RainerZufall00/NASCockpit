@@ -1,4 +1,5 @@
 import Foundation
+import Domain
 
 // Shapes of the Proxmox VE 8 REST API (https://pve.proxmox.com/pve-docs/api-viewer/). Everything is
 // optional so a field that a future release drops or renames never breaks the whole screen.
@@ -76,6 +77,8 @@ struct StorageDTO: Decodable, Sendable {
     let total: Int64?
     let used: Int64?
     let avail: Int64?
+
+    var holdsBackups: Bool { (enabled?.boolValue ?? true) && (content ?? "").split(separator: ",").contains("backup") }
 }
 
 struct DiskDTO: Decodable, Sendable {
@@ -151,7 +154,8 @@ struct TaskStatusDTO: Decodable, Sendable {
     let starttime: Double?
 
     var isFinished: Bool { status?.lowercased() == "stopped" }
-    var succeeded: Bool { exitstatus?.uppercased() == "OK" }
+    /// A task with warnings has done its work.
+    var succeeded: Bool { [.success, .partial].contains(PVEMapping.result(exitstatus ?? "")) }
 }
 
 struct TaskListEntryDTO: Decodable, Sendable {
@@ -162,11 +166,12 @@ struct TaskListEntryDTO: Decodable, Sendable {
     let node: String?
     let starttime: Double?
     let endtime: Double?
-    /// "OK", an error text, or missing while the task runs.
+    /// "OK", "WARNINGS: 2", an error text, or missing while the task runs.
     let status: String?
 
     var isRunning: Bool { endtime == nil && (status == nil || status?.uppercased() == "RUNNING") }
-    var succeeded: Bool { status?.uppercased() == "OK" }
+    /// `nil` while it runs.
+    var result: BackupResult? { isRunning ? nil : PVEMapping.result(status ?? "") }
 }
 
 /// One job of `/cluster/backup`. The raw fields are kept so "Back up now" can replay the job's settings.
@@ -219,7 +224,7 @@ struct BackupJobDTO: Decodable, Sendable {
         for (key, value) in raw where Self.replayKeys.contains(key) && !value.isEmpty {
             params[key] = value.stringValue
         }
-        params["job-id"] = id
+        // No "job-id": only root@pam may send it, a token or any other user would be refused.
         return params
     }
 }

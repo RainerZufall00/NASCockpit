@@ -73,6 +73,7 @@ enum NotificationPreferences {
     static let upsKey = "notifications.ups"
     static let certificatesKey = "notifications.certificates"
     static let restartKey = "notifications.restart"
+    static let guestsKey = "notifications.guests"
 
     static let volumeThresholds = [0.8, 0.85, 0.9, 0.95]
     static let defaultQuietStart = 22 * 60
@@ -87,6 +88,7 @@ enum NotificationPreferences {
     static var notifiesUPS: Bool { UserDefaults.standard.object(forKey: upsKey) as? Bool ?? true }
     static var notifiesCertificates: Bool { UserDefaults.standard.object(forKey: certificatesKey) as? Bool ?? true }
     static var notifiesRestart: Bool { UserDefaults.standard.object(forKey: restartKey) as? Bool ?? true }
+    static var notifiesGuests: Bool { UserDefaults.standard.object(forKey: guestsKey) as? Bool ?? true }
 
     /// During quiet hours notifications still arrive, but without sound and without lighting up the screen.
     static func isQuiet(at date: Date = .now, calendar: Calendar = .current, defaults: UserDefaults = .standard) -> Bool {
@@ -100,6 +102,30 @@ enum NotificationPreferences {
     static func isQuiet(minute: Int, start: Int, end: Int) -> Bool {
         if start == end { return false }
         return start < end ? (start..<end).contains(minute) : (minute >= start || minute < end)
+    }
+}
+
+/// VMs, containers and nodes of a Proxmox cluster, compared with the previous look.
+struct ClusterHealth: Sendable {
+    /// `nil` also when the host could not say why a guest stopped: the next run compares with the same state again.
+    var guests: [VirtualGuest]?
+    var explainedStops: Set<VirtualGuest.ID> = []
+    var nodes: [ClusterNode]?
+
+    static func read(_ backend: any ServerBackend, profile: ServerProfile, previous: HealthState?) async -> ClusterHealth {
+        var health = ClusterHealth()
+        guard profile.backend == .proxmox, NotificationPreferences.notifiesGuests else { return health }
+        health.nodes = try? await backend.clusterNodes()
+        guard let guests = try? await backend.guests() else { return health }
+        let stopped = previous?.newlyStopped(guests) ?? []
+        if !stopped.isEmpty {
+            // The clocks of phone and host can differ by a few minutes.
+            let since = (previous?.guestsReadAt ?? .now).addingTimeInterval(-10 * 60)
+            guard let explained = try? await backend.explainedStops(of: stopped, since: since) else { return health }
+            health.explainedStops = explained
+        }
+        health.guests = guests
+        return health
     }
 }
 
@@ -171,6 +197,11 @@ struct BackgroundRefresher: Sendable {
         } else {
             nil
         }
+        let cluster = if clock.now - start < budget {
+            await ClusterHealth.read(backend, profile: profile, previous: state.state(for: id).health)
+        } else {
+            ClusterHealth()
+        }
         await backend.disconnect()
 
         await writeStatus(profile) { status in
@@ -186,7 +217,8 @@ struct BackgroundRefresher: Sendable {
         let events = await state.update(id) { entry in
             let result = HealthEventDetector.evaluate(
                 previous: entry.health, snapshot: snapshot, updates: updates, containers: containers,
-                backups: backups, ups: ups, certificates: certificates, pendingRestart: restart, volumeFullThreshold: threshold
+                backups: backups, ups: ups, certificates: certificates, pendingRestart: restart,
+                guests: cluster.guests, explainedStops: cluster.explainedStops, nodes: cluster.nodes, volumeFullThreshold: threshold
             )
             entry.health = result.state
             entry.lastRun = .now
@@ -257,9 +289,9 @@ struct BackgroundRefresher: Sendable {
                 : String(localized: "\(name): Job failed")
             content.body = task
         case .backupFailed(let task, let partial):
-            content.title = partial
-                ? String(localized: "\(name): Backup finished with skipped files")
-                : String(localized: "\(name): Backup failed")
+            content.title = !partial ? String(localized: "\(name): Backup failed")
+                : profile.backend == .proxmox ? String(localized: "\(name): Backup finished with warnings")
+                : String(localized: "\(name): Backup finished with skipped files")
             content.body = task
         case .poolActivity(let pool, .started(let activity)):
             content.title = String(localized: "\(name): \(pool)")
@@ -283,6 +315,15 @@ struct BackgroundRefresher: Sendable {
         case .restartPending(let restart):
             content.title = String(localized: "\(name): Restart needed")
             content.body = String(localized: "Kernel \(restart.installed) is installed, but \(restart.running) is still running.")
+        case .guestStopped(let guest, let vmid):
+            content.title = String(localized: "\(name): Guest stopped")
+            content.body = String(localized: "“\(guest)” (\(String(vmid))) is down, and the app found no task that stopped it.")
+        case .nodeOffline(let node):
+            content.title = String(localized: "\(name): Node offline")
+            content.body = String(localized: "“\(node)” no longer answers in the cluster.")
+        case .nodeOnline(let node):
+            content.title = String(localized: "\(name): Node is back")
+            content.body = String(localized: "“\(node)” is online again.")
         }
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         try? await UNUserNotificationCenter.current().add(request)
