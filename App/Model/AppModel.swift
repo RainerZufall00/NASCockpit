@@ -74,6 +74,7 @@ final class AppModel {
     /// Set by a tapped notification or widget; the main view navigates and clears it.
     var pendingRoute: AppRoute?
     @ObservationIgnored private let notificationRouter = NotificationRouter()
+    @ObservationIgnored private let continuedWork = ContinuedWork()
 
     @ObservationIgnored private var didStart = false
     @ObservationIgnored private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
@@ -90,6 +91,15 @@ final class AppModel {
         // Must be set before launch finishes so a tap that starts the app is delivered.
         notificationRouter.onOpen = { [weak self] id in self?.pendingRoute = .server(id) }
         UNUserNotificationCenter.current().delegate = notificationRouter
+        continuedWork.register()
+        continueInBackground(live)
+    }
+
+    private func continueInBackground(_ manager: ConnectionManager) {
+        manager.operations.onStart = { [weak self, weak manager] _ in
+            guard let manager else { return }
+            self?.continuedWork.requestIfNeeded(for: manager)
+        }
     }
 
     @ObservationIgnored private var profileChangeTask: Task<Void, Never>?
@@ -167,6 +177,7 @@ final class AppModel {
     func startDemo() async {
         let manager = ConnectionManager.demo()
         demo = manager
+        continueInBackground(manager)
         await manager.load()
         await manager.connectAll()
     }
@@ -196,8 +207,8 @@ final class AppModel {
         await BackgroundRefresher(keychain: keychain, statusCache: statusCache, state: state).run(profiles)
     }
 
-    /// Asks iOS for a little extra time so a running update can finish its current step.
-    /// Polling continues when the app returns to the foreground.
+    /// Asks iOS for a little extra time so a running operation can finish its current step. Polling continues when the
+    /// app returns to the foreground. Transfers and package updates have more time, see `ContinuedWork`.
     private func keepRunningWhileOperationsActive() {
         guard !activeManager.operations.active.isEmpty, backgroundTask == .invalid else { return }
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "NAS operations") { [weak self] in
@@ -223,6 +234,7 @@ final class AppModel {
 
     /// Every time the app comes on screen, also after a launch in the background.
     func sceneDidBecomeActive() async {
+        continuedWork.requestIfNeeded(for: activeManager)
         await connectWhenReady(activeManager)
     }
 }

@@ -106,7 +106,7 @@ https://github.com/RainerZufall00/NASCockpit
 https://rainerzufall00.github.io/NASCockpit/privacy#deutsch
 ```
 
-### Neuerungen in dieser Version (1738/4000) – erst ab dem zweiten Update
+### Neuerungen in dieser Version (1857/4000) – erst ab dem zweiten Update
 
 ```text
 NEU: PROXMOX BACKUP SERVER
@@ -129,6 +129,7 @@ PROXMOX VE
 • Anleitung mit direkten Links, um statt root einen eigenen Benutzer mit API-Token zu verwenden.
 
 FÜR ALLE SERVER
+• Übertragungen und Paket-Updates laufen weiter, während du eine andere App nutzt, mit Fortschritt als Live-Aktivität.
 • Server nachträglich bearbeiten: Name, Adressen, Konto und Zertifikat.
 • Erneuerte Zertifikate öffentlicher Zertifizierungsstellen werden ohne Rückfrage akzeptiert.
 • Neue Mitteilungen: Stromausfall, ablaufende Zertifikate, RAID-Arbeiten, ausstehender Neustart, unerwartet gestoppte VMs und Container sowie Cluster-Knoten, die offline sind.
@@ -230,7 +231,7 @@ https://github.com/RainerZufall00/NASCockpit
 https://rainerzufall00.github.io/NASCockpit/privacy
 ```
 
-### What's New in This Version (1622/4000) – only from the second version on
+### What's New in This Version (1727/4000) – only from the second version on
 
 ```text
 NEW: PROXMOX BACKUP SERVER
@@ -253,6 +254,7 @@ PROXMOX VE
 • A guide with direct links for using a dedicated user with an API token instead of root.
 
 FOR EVERY SERVER
+• Transfers and package updates go on while you use another app, with their progress as a Live Activity.
 • Edit a server later: name, addresses, account and certificate.
 • Renewed certificates from public authorities are accepted without asking again.
 • New notifications: power failure, expiring certificates, RAID work, a pending restart, VMs and containers that stopped unexpectedly, and cluster nodes that are offline.
@@ -260,7 +262,7 @@ FOR EVERY SERVER
 
 ## App Review Information
 
-### Notes (3022/4000)
+### Notes (3193/4000)
 
 ```text
 No account, no login to any service of ours, no user-generated content, no In-App Purchases. The app is a client for servers the user runs at home (Synology NAS, Proxmox VE, Proxmox Backup Server). Because reviewers have no such server, the app has a built-in demo with fictional servers.
@@ -289,6 +291,7 @@ EXTERNAL SERVICES
 - The user's own Synology DSM, Proxmox VE and Proxmox Backup Server systems, over HTTPS (HTTP is only allowed for private network addresses).
 - Apple CloudKit, optional: the user's private database for syncing server profiles (end-to-end encrypted fields). Passwords and tokens are never synced.
 - Background App Refresh to check the servers and post local notifications.
+- Continued processing (BGContinuedProcessingTask): file transfers and package updates the user has started go on while another app is in front, shown as a Live Activity.
 - "Open Shell" opens a third-party terminal app chosen by the user via its URL scheme.
 No analytics, ads, tracking or third-party SDKs.
 

@@ -18,6 +18,7 @@ PROXMOX VE
 • A guide with direct links for using a dedicated user with an API token instead of root.
 
 FOR EVERY SERVER
+• Transfers and package updates go on while you use another app, with their progress as a Live Activity.
 • Edit a server later: name, addresses, account and certificate.
 • Renewed certificates from public authorities are accepted without asking again.
 • New notifications: power failure, expiring certificates, RAID work, a pending restart, VMs and containers that stopped unexpectedly, and cluster nodes that are offline.

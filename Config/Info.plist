@@ -6,6 +6,8 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>com.nascockpit.app.refresh</string>
+		<!-- Started by the user: uploads, downloads and package updates that go on in the background. -->
+		<string>com.nascockpit.app.transfers</string>
 	</array>
 	<!-- Widgets open the app at a NAS or at the updates list. -->
 	<key>CFBundleURLTypes</key>

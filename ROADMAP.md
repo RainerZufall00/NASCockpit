@@ -23,6 +23,8 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 - [ ] Sicherheitsberater: Liste der Prüfungen (`rule_get` mit `items=ALL`): Form der Antwort und lesbare Titel.
 - [x] Sicherheitsberater: Scan starten. Geht auf DSM 7.4 nicht, der Knopf ist deshalb wieder entfernt.
 - [ ] File Station: Hoch- und Herunterladen mit großen Dateien, auch über VPN.
+- [ ] Hintergrund: große Übertragung und mehrere Paket-Updates laufen weiter, auch mit gesperrtem iPhone;
+  Live-Aktivität mit Fortschritt, „Stopp“ bricht ab. Warteschlange über 15 Minuten (Sitzung von DSM).
 - [ ] File Station: Eigenschaften einer Datei, eines Ordners und eines gemeinsamen Ordners, Ordnergröße, MD5.
 - [ ] USV (`SYNO.Core.ExternalDevice.UPS`): Statuswort bei Stromausfall. Bekannt ist nur `usb_ups_status_online`.
 - [ ] Speicherpool: Wörter in `progress.step` während Reparatur, Erweiterung und Datenbereinigung.
@@ -50,7 +52,7 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 
 - [x] **File Station**: hochladen (Dateien-App und Fotos), herunterladen, teilen, Vorschau, umbenennen, Suche in
   Unterordnern, Eigenschaften mit Ordnergröße und Prüfsumme.
-  - [ ] Übertragung fortsetzen, wenn die App in den Hintergrund geht (Background-`URLSession`).
+  - [x] Übertragung fortsetzen, wenn die App in den Hintergrund geht.
 - [ ] **Speicher-Manager**
   - [ ] SMART-Schnelltest und erweiterten Test starten, Ergebnis anzeigen.
   - [ ] Datenbereinigung (Scrubbing) starten und Fortschritt zeigen.
@@ -79,7 +81,8 @@ Erst prüfen, dann weitere Funktionen darauf aufbauen.
 
 - [ ] **Kurzbefehle und Siri** (App Intents): zum Beispiel "Starte VM homeassistant", "Prüfe Updates",
   "Starte Backup". Schreibende Aktionen nur nach Bestätigung.
-- [ ] **Live-Aktivität** für ein laufendes Update oder Backup auf dem Sperrbildschirm.
+- [x] **Live-Aktivität** für Übertragungen und Paket-Updates (`BGContinuedProcessingTask`).
+  - [ ] Auch für DSM-Updates und Backups.
 - [x] **iCloud-Sync** der Serverprofile zwischen iPhone und iPad, Ende-zu-Ende-verschlüsselt. Zugangsdaten
   bleiben im Schlüsselbund des Geräts und werden nicht synchronisiert.
   - [ ] Zwischen iPhone und iPad prüfen: neues Profil, Änderung, Löschen, dieselbe NAS auf beiden Geräten.

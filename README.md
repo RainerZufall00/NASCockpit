@@ -36,6 +36,8 @@ written down instead of hidden.
   containers, failed backups, power failures (UPS), expiring certificates, Proxmox hosts that need a restart after a kernel update,
   guests that stopped unexpectedly and cluster nodes that are offline; plus DSM's own notification inbox for all servers
 - 🧩 **Widgets** – server status and open updates on the Home Screen
+- 🏃 **Goes on in the background** – uploads, downloads and package updates continue while you use another app, with
+  progress as a Live Activity
 - ⏰ **Wake-on-LAN** – wake a sleeping server and reconnect automatically
 - ☁️ **iCloud sync** – servers sync through your own private iCloud, end-to-end encrypted; passwords never leave
   the device

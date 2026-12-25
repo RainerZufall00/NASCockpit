@@ -5,7 +5,7 @@ import Domain
 import DesignSystem
 
 /// Loads one file (or a folder as ZIP) for a preview or the share sheet. The user waits for it, so it does not
-/// go through the operation queue.
+/// queue behind other operations of the NAS.
 @MainActor
 @Observable
 final class FileDownload {
@@ -18,7 +18,8 @@ final class FileDownload {
     }
 
     private(set) var job: Job?
-    private(set) var progress: Double?
+    /// Holds the progress.
+    private(set) var operationID: UUID?
     /// Shown by Quick Look.
     var preview: URL? {
         didSet { if let oldValue, oldValue != preview { FileScratch.remove(oldValue) } }
@@ -29,52 +30,59 @@ final class FileDownload {
 
     /// Another app may still be reading a shared file after the sheet closed, so it stays until the next download.
     @ObservationIgnored private var lastShared: URL?
-    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private weak var center: OperationCenter?
 
-    func start(_ item: FileItem, for purpose: Purpose, from backend: any ServerBackend) {
+    func start(_ item: FileItem, for purpose: Purpose, from backend: any ServerBackend, serverName: String, center: OperationCenter) {
         guard job == nil else { return }
         let job = Job(item: item, purpose: purpose)
         self.job = job
-        progress = nil
+        self.center = center
         if let lastShared { FileScratch.remove(lastShared) }
         lastShared = nil
-        task = Task {
+        operationID = center.enqueue(
+            serverID: backend.serverID, serverName: serverName, kind: .fileDownload(path: item.path),
+            title: String(localized: "Download \(item.name)"), waits: false
+        ) { [weak self] progress in
             do {
                 // DSM packs a folder into a ZIP archive.
                 let file = try FileScratch.location(for: item.isDirectory ? "\(item.name).zip" : item.name)
                 do {
-                    try await backend.download(item.path, to: file) { [weak self] value in
-                        Task { @MainActor [weak self] in self?.report(value, for: job.id) }
-                    }
+                    try await backend.download(item.path, to: file, progress: progress)
                     try Task.checkCancellation()
                 } catch {
                     FileScratch.remove(file)
                     throw error
                 }
-                self.job = nil
-                switch purpose {
-                case .preview:
-                    preview = file
-                case .share:
-                    lastShared = file
-                    shared = SharedFile(url: file)
-                }
+                await self?.finish(job, file)
             } catch {
-                let mapped = BackendError(error)
-                // After a cancel another download may already be running.
-                if self.job?.id == job.id { self.job = nil }
-                if mapped != .cancelled { failure = mapped.localizedDescription }
+                await self?.fail(job, BackendError(error))
+                throw error
             }
         }
     }
 
     func cancel() {
-        task?.cancel()
+        if let operationID { center?.cancel(operationID) }
         job = nil
     }
 
-    private func report(_ value: Double?, for id: UUID) {
-        if job?.id == id { progress = value }
+    private func finish(_ job: Job, _ file: URL) {
+        guard self.job?.id == job.id else { return FileScratch.remove(file) }
+        self.job = nil
+        switch job.purpose {
+        case .preview:
+            preview = file
+        case .share:
+            lastShared = file
+            shared = SharedFile(url: file)
+        }
+    }
+
+    /// After a cancel another download may already be running.
+    private func fail(_ job: Job, _ error: BackendError) {
+        guard self.job?.id == job.id else { return }
+        self.job = nil
+        if error != .cancelled { failure = error.localizedDescription }
     }
 }
 
@@ -114,7 +122,7 @@ struct DownloadProgressView: View {
             } else {
                 ProgressView()
             }
-            Text("Keep the app open until the download is finished.")
+            Text("Goes on while you use another app.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Button("Cancel", role: .cancel, action: cancel)

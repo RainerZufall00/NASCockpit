@@ -18,6 +18,7 @@ public final class OperationCenter {
         case fileTransfer(TransferMode, path: String)
         case fileDelete(path: String)
         case fileUpload(folder: String, name: String)
+        case fileDownload(path: String)
         case guest(GuestAction, id: String)
         case guestSnapshot(GuestSnapshotAction, guestID: String, name: String)
         case guestBackup(guestID: String)
@@ -33,10 +34,21 @@ public final class OperationCenter {
         case verifyBackup(target: String)
         case deleteBackup(target: String)
 
-        /// Stopping an upload leaves nothing half done on the NAS; everything else runs to its end.
+        /// Stopping a transfer leaves nothing half done on the NAS; everything else runs to its end.
         public var isCancellable: Bool {
-            if case .fileUpload = self { return true }
-            return false
+            switch self {
+            case .fileUpload, .fileDownload: true
+            default: false
+            }
+        }
+
+        /// Goes on while another app is in front (see `ContinuedWorkProgress`): transfers take long, and a selection
+        /// of updates only moves on to the next package while the app runs.
+        public var continuesInBackground: Bool {
+            switch self {
+            case .fileUpload, .fileDownload, .packageUpdate: true
+            default: false
+            }
         }
     }
 
@@ -62,6 +74,7 @@ public final class OperationCenter {
         public let title: String
         public internal(set) var status: Status
         public let createdAt: Date
+        public internal(set) var startedAt: Date?
         public internal(set) var finishedAt: Date?
     }
 
@@ -73,6 +86,8 @@ public final class OperationCenter {
 
     /// Face ID / passcode confirmation, injected by the app (features don't depend on SecurityKit).
     @ObservationIgnored public var authorize: @MainActor (_ reason: String) async -> Bool = { _ in true }
+    /// Called when an operation leaves the queue and begins.
+    @ObservationIgnored public var onStart: @MainActor (Operation) -> Void = { _ in }
     /// Called after every operation, e.g. to refresh update counts.
     @ObservationIgnored public var onFinish: @MainActor (Operation) -> Void = { _ in }
 
@@ -104,16 +119,23 @@ public final class OperationCenter {
         operations.contains { $0.serverID == serverID && !$0.status.isFinished }
     }
 
+    /// `waits: false` starts at once instead of after the other operations of this NAS. Only for reads.
     @discardableResult
-    public func enqueue(serverID: ServerID, serverName: String, kind: Kind, title: String, work: @escaping Work) -> UUID {
+    public func enqueue(
+        serverID: ServerID, serverName: String, kind: Kind, title: String, waits: Bool = true, work: @escaping Work
+    ) -> UUID {
         let operation = Operation(id: UUID(), serverID: serverID, serverName: serverName, kind: kind, title: title, status: .queued, createdAt: .now)
         operations.append(operation)
         let id = operation.id
-        let previous = tails[serverID]
-        tails[serverID] = Task { [weak self] in
+        let previous = waits ? tails[serverID] : nil
+        let task = Task { [weak self] in
             await previous?.value
             guard let self, self.operations.contains(where: { $0.id == id }) else { return }
-            self.update(id) { $0.status = .running(progress: nil) }
+            self.update(id) {
+                $0.status = .running(progress: nil)
+                $0.startedAt = .now
+            }
+            if let started = self.operations.first(where: { $0.id == id }) { self.onStart(started) }
             let progress: ProgressHandler = { [weak self] value in
                 Task { @MainActor in self?.reportProgress(value, for: id) }
             }
@@ -137,6 +159,7 @@ public final class OperationCenter {
                 self.onFinish(finished)
             }
         }
+        if waits { tails[serverID] = task }
         return id
     }
 

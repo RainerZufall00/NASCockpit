@@ -95,8 +95,8 @@ final class ConnectionManager {
         let id = operation.serverID
         guard backends[id] != nil else { return }
         switch operation.kind {
-        case .fileTransfer, .fileDelete, .fileUpload, .backup, .snapshot, .replicationSync, .guestSnapshot, .securityScan,
-             .taskRun, .imagePull, .imageDelete:
+        case .fileTransfer, .fileDelete, .fileUpload, .fileDownload, .backup, .snapshot, .replicationSync, .guestSnapshot,
+             .guestBackup, .securityScan, .taskRun, .imagePull, .imageDelete:
             return
         case .power(.shutDown):
             await refreshSnapshot(id)

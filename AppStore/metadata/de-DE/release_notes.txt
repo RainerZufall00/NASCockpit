@@ -18,6 +18,7 @@ PROXMOX VE
 • Anleitung mit direkten Links, um statt root einen eigenen Benutzer mit API-Token zu verwenden.
 
 FÜR ALLE SERVER
+• Übertragungen und Paket-Updates laufen weiter, während du eine andere App nutzt, mit Fortschritt als Live-Aktivität.
 • Server nachträglich bearbeiten: Name, Adressen, Konto und Zertifikat.
 • Erneuerte Zertifikate öffentlicher Zertifizierungsstellen werden ohne Rückfrage akzeptiert.
 • Neue Mitteilungen: Stromausfall, ablaufende Zertifikate, RAID-Arbeiten, ausstehender Neustart, unerwartet gestoppte VMs und Container sowie Cluster-Knoten, die offline sind.

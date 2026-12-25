@@ -216,6 +216,22 @@ File Station transfers:
   without a time limit; closing the sheet stops them. Permissions are shown, not changed.
 - The search runs on the NAS (`SYNO.FileStation.Search`), returns at most 500 matches and stops after 60 s.
 
+### Work that goes on in the background
+
+Uploads, downloads and package updates go on while another app is in front (`ContinuedWork`, kinds with
+`OperationCenter.Kind.continuesInBackground`). One `BGContinuedProcessingTask` covers everything that is running; iOS
+shows it as a Live Activity with progress and a stop button.
+
+- Why not a background `URLSession`: the transfers keep their connection rules (certificate pin, one new sign-in, the
+  queue per NAS), and no request with a session ID is stored outside the app. The price: closing the app in the app
+  switcher ends the transfers.
+- iOS accepts the request only while the app is on screen. It is sent two seconds after an operation has started, so small
+  files never show up there. If iOS refuses, the app has about 30 seconds (`beginBackgroundTask`), as for every other action.
+- iOS ends a task without progress. Where the NAS reports none (a folder is zipped while it is sent), elapsed time stands in.
+- "Stop" in the Live Activity cancels transfers. A package update that is already running on the NAS goes on.
+- While the task runs, the app reads the status of the NAS every five minutes, so DSM does not end the idle session in the
+  middle of a queue. Signing in again would need Face ID.
+
 ### Proxmox VE
 
 A second adapter (`ProxmoxBackend`) behind the same `ServerBackend` protocol. Add a server of type

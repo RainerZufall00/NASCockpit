@@ -211,7 +211,7 @@ struct FolderView: View {
                     Text("Uploads")
                 } footer: {
                     if uploads.contains(where: { !$0.operation.status.isFinished }) {
-                        Text("Keep the app open until the uploads are finished.")
+                        Text("Uploads go on while you use another app. Closing NAS Cockpit in the app switcher stops them.")
                     }
                 }
             }
@@ -352,7 +352,7 @@ struct FolderView: View {
                 isPresented: Binding(get: { pendingOpen?.path == item.path }, set: { if !$0 { pendingOpen = nil } }),
                 titleVisibility: .visible
             ) {
-                Button("Download") { download.start(item, for: .preview, from: model.backend) }
+                Button("Download") { load(item, for: .preview) }
             } message: {
                 Text(openPrompt(for: item)?.message(serverName: serverName) ?? "")
             }
@@ -375,7 +375,7 @@ struct FolderView: View {
                 if (item.size ?? 0) > Self.openLimit {
                     pendingOpen = item
                 } else {
-                    download.start(item, for: .preview, from: model.backend)
+                    load(item, for: .preview)
                 }
             } label: {
                 label.contentShape(.rect)
@@ -390,7 +390,7 @@ struct FolderView: View {
 
     private func shareButton(_ item: FileItem) -> some View {
         Button(item.isDirectory ? "Share as ZIP…" : "Share…", systemImage: "square.and.arrow.up") {
-            download.start(item, for: .share, from: model.backend)
+            load(item, for: .share)
         }
     }
 
@@ -443,7 +443,7 @@ struct FolderView: View {
             case .delete(let target):
                 Button("Delete", role: .destructive) { confirmDelete(target) }
             case .open(let target):
-                Button("Download") { download.start(target, for: .preview, from: model.backend) }
+                Button("Download") { load(target, for: .preview) }
             }
         } message: { prompt in
             Text(prompt.message(serverName: serverName))
@@ -484,6 +484,10 @@ struct FolderView: View {
 
     private func visibleOperation(for item: FileItem) -> OperationCenter.Operation? {
         kinds(item).compactMap { center.visible($0, on: model.backend.serverID) }.max { $0.createdAt < $1.createdAt }
+    }
+
+    private func load(_ item: FileItem, for purpose: FileDownload.Purpose) {
+        download.start(item, for: purpose, from: model.backend, serverName: serverName, center: center)
     }
 
     private func run(_ transfer: PendingTransfer) {
@@ -586,12 +590,18 @@ private struct UploadPickers: ViewModifier {
 /// Progress, then Quick Look or the share sheet.
 private struct DownloadSheets: ViewModifier {
     @Bindable var download: FileDownload
+    @Environment(OperationCenter.self) private var center
+
+    private var progress: Double? {
+        guard case .running(let value) = center.operations.last(where: { $0.id == download.operationID })?.status else { return nil }
+        return value
+    }
 
     func body(content: Content) -> some View {
         content
             .overlay {
                 if let job = download.job {
-                    DownloadProgressView(item: job.item, progress: download.progress, cancel: download.cancel)
+                    DownloadProgressView(item: job.item, progress: progress, cancel: download.cancel)
                 }
             }
             .quickLookPreview($download.preview)

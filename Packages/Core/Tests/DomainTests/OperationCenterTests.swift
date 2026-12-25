@@ -106,4 +106,59 @@ struct OperationCenterTests {
         #expect(center.operations[0].status == .failed(.cancelled))
         #expect(center.operations[1].status == .succeeded)
     }
+
+    @Test func downloadDoesNotWaitForTheQueue() async throws {
+        let center = OperationCenter()
+        var started: [String] = []
+        center.onStart = { started.append($0.title) }
+        let gate = AsyncStream.makeStream(of: Void.self)
+        center.enqueue(serverID: serverA, serverName: "A", kind: .fileUpload(folder: "/photo", name: "a.mov"), title: "a") { _ in
+            for await _ in gate.stream { break }
+        }
+        center.enqueue(serverID: serverA, serverName: "A", kind: .fileUpload(folder: "/photo", name: "b.mov"), title: "b") { _ in }
+        let download = center.enqueue(serverID: serverA, serverName: "A", kind: .fileDownload(path: "/photo/c"), title: "c", waits: false) { _ in }
+        while center.operations.first(where: { $0.id == download })?.status != .succeeded { try await Task.sleep(for: .milliseconds(1)) }
+        #expect(started == ["a", "c"])
+
+        gate.continuation.finish()
+        await center.waitUntilIdle(serverA)
+        #expect(started == ["a", "c", "b"])
+    }
+
+    @Test func progressOfContinuedWork() async throws {
+        let center = OperationCenter()
+        let start = Date.now
+        #expect(ContinuedWorkProgress(center.operations, since: start).isFinished)
+        let gate = AsyncStream.makeStream(of: Void.self)
+        center.enqueue(serverID: serverA, serverName: "A", kind: .fileUpload(folder: "/photo", name: "a.mov"), title: "a") { progress in
+            progress(0.5)
+            for await _ in gate.stream { break }
+        }
+        center.enqueue(serverID: serverA, serverName: "A", kind: .fileUpload(folder: "/photo", name: "b.mov"), title: "b") { _ in throw BackendError.unreachable }
+        center.enqueue(serverID: serverA, serverName: "A", kind: .fileDelete(path: "/photo/c"), title: "c") { _ in }
+        while center.operations[0].status != .running(progress: 0.5) { try await Task.sleep(for: .milliseconds(1)) }
+
+        let running = ContinuedWorkProgress(center.operations, since: start)
+        #expect(running.fraction == 0.25)
+        #expect(running.total == 2 && running.finished == 0 && running.current?.title == "a")
+
+        gate.continuation.finish()
+        await center.waitUntilIdle(serverA)
+        let done = ContinuedWorkProgress(center.operations, since: start)
+        #expect(done.isFinished && done.hasFailures && done.fraction == 1)
+        // A later task starts from zero.
+        #expect(ContinuedWorkProgress(center.operations, since: .now.addingTimeInterval(1)).total == 0)
+    }
+
+    @Test func unknownProgressStillMoves() async throws {
+        let center = OperationCenter()
+        let id = center.enqueue(serverID: serverA, serverName: "A", kind: .fileDownload(path: "/photo"), title: "zip", waits: false) { _ in
+            try await Task.sleep(for: .seconds(30))
+        }
+        while center.operations[0].startedAt == nil { try await Task.sleep(for: .milliseconds(1)) }
+        let start = try #require(center.operations[0].startedAt)
+        let values = [0.0, 60, 600].map { ContinuedWorkProgress(center.operations, since: start, now: start.addingTimeInterval($0)).fraction }
+        #expect(values[0] == 0 && values[1] == 0.5 && values[2] > 0.9 && values[2] < 1)
+        center.cancel(id)
+    }
 }
