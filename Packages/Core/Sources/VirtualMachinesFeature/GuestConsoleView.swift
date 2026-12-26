@@ -219,34 +219,31 @@ struct GuestConsoleView: View {
     }
 }
 
-/// "Console" and, if the app knows how, "Update…". Rows of a list.
-struct ConsoleButtons: View {
+/// Updates what runs in a container, through its console.
+struct ContainerUpdateButton: View {
     let guest: VirtualGuest
-    let update: GuestUpdateMethod?
+    let update: GuestUpdateMethod
     let canTakeSnapshot: Bool
     let open: (_ command: String?, _ takesSnapshot: Bool) -> Void
 
-    @State private var asksAboutUpdate = false
+    @State private var asksFirst = false
 
     var body: some View {
-        Button { open(nil, false) } label: { Label("Console", systemImage: "terminal.fill") }
-        if let update {
-            Button { asksAboutUpdate = true } label: { Label("Update…", systemImage: "arrow.down.circle") }
-                .confirmationDialog("Update “\(guest.name)”?", isPresented: $asksAboutUpdate, titleVisibility: .visible) {
-                    if canTakeSnapshot {
-                        Button("Take Snapshot First") { open(update.command, true) }
-                        Button("Without Snapshot") { open(update.command, false) }
-                    } else {
-                        Button("Open Console") { open(update.command, false) }
-                    }
-                } message: {
-                    switch update {
-                    case .helperScript:
-                        Text("The console opens and offers the command “\(update.command)” of the Helper-Scripts; you start it yourself. It downloads the current script from the internet and runs it as root in the container.")
-                    case .packages:
-                        Text("The console opens and offers “\(update.command)”; you start it yourself, signed in as root. It updates the packages of the system, not what was installed in other ways, such as Docker containers.")
-                    }
+        Button { asksFirst = true } label: { Label("Update…", systemImage: "arrow.down.circle") }
+            .confirmationDialog("Update “\(guest.name)”?", isPresented: $asksFirst, titleVisibility: .visible) {
+                if canTakeSnapshot {
+                    Button("Take Snapshot First") { open(update.command, true) }
+                    Button("Without Snapshot") { open(update.command, false) }
+                } else {
+                    Button("Open Console") { open(update.command, false) }
                 }
-        }
+            } message: {
+                switch update {
+                case .helperScript:
+                    Text("The console opens and offers the command “\(update.command)” of the Helper-Scripts; you start it yourself. It downloads the current script from the internet and runs it as root in the container.")
+                case .packages:
+                    Text("The console opens and offers “\(update.command)”; you start it yourself, signed in as root. It updates the packages of the system, not what was installed in other ways, such as Docker containers.")
+                }
+            }
     }
 }

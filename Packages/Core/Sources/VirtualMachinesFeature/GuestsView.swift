@@ -461,26 +461,27 @@ struct GuestDetailView: View {
             if guest.status.isRunning {
                 Section {
                     if hasConsole {
-                        ConsoleButtons(guest: guest, update: updateMethod, canTakeSnapshot: areas.contains(.snapshots), open: openConsole)
+                        Button { openConsole(nil, false) } label: { Label("Open in NAS Cockpit", systemImage: "terminal.fill") }
                     }
-                    if guest.kind == .container, let shellHost {
-                        HostShellRow(guest: guest, host: shellHost, backend: backend, openURL: openURL)
-                        HostShellExplanation(guest: guest, host: shellHost)
+                    if guest.kind == .container {
+                        NavigationLink {
+                            ExternalShellView(guest: guest, host: shellHost, backend: backend, addresses: addresses)
+                        } label: {
+                            Label("Open in Terminal App", systemImage: "arrow.up.forward.app")
+                        }
+                    } else {
+                        ShellButtons(addresses: addresses, openURL: openURL)
                     }
-                    ShellButtons(addresses: addresses, openURL: openURL)
+                    if hasConsole, let updateMethod {
+                        ContainerUpdateButton(guest: guest, update: updateMethod, canTakeSnapshot: areas.contains(.snapshots), open: openConsole)
+                    }
                 } header: {
                     Text("Shell")
                 } footer: {
-                    if hasConsole {
-                        Text("“Console” is a shell inside the app. It needs no SSH server, and no password if the container signs in by itself, like those of the Helper-Scripts. “Open via Host” and the address buttons use your terminal app.")
-                    } else if guest.kind == .container, shellHost != nil {
-                        Text("“Open via Host” works without an SSH server in the container. The address buttons connect to the container directly and need one.")
-                    } else if addresses?.isEmpty == true {
-                        Text(guest.kind == .virtualMachine
+                    if guest.kind == .virtualMachine {
+                        Text(addresses?.isEmpty == true
                              ? "No IP address known. Proxmox reports it only when the QEMU guest agent runs in the VM; Synology VMM does not report addresses."
-                             : "No IP address known for this container.")
-                    } else {
-                        Text("Opens the terminal app set under Settings → Terminal App (ssh:// link).")
+                             : "Opens the terminal app set under Settings → Terminal App (ssh:// link).")
                     }
                 }
                 .task(id: guest.id) { addresses = (try? await backend.guestAddresses(guest)) ?? [] }
@@ -525,6 +526,40 @@ struct GuestDetailView: View {
         GuestsView(backend: MockBackend.preview(DemoData.proxmoxID), serverName: "Proxmox Lab")
     }
     .environment(OperationCenter())
+}
+
+/// The two ways into a container with the terminal app: through the Proxmox host, or directly at its address.
+struct ExternalShellView: View {
+    let guest: VirtualGuest
+    let host: String?
+    let backend: any ServerBackend
+    let addresses: [String]?
+
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        List {
+            if let host {
+                Section {
+                    HostShellRow(guest: guest, host: host, backend: backend, openURL: openURL)
+                    HostShellExplanation(guest: guest, host: host)
+                } header: {
+                    Text("Through the Proxmox Host")
+                } footer: {
+                    Text("Needs no SSH server and no password in the container.")
+                }
+            }
+            Section {
+                ShellButtons(addresses: addresses, openURL: openURL)
+            } header: {
+                Text("Directly")
+            } footer: {
+                Text(addresses?.isEmpty == true ? "No IP address known for this container." : "Needs an SSH server in the container.")
+            }
+        }
+        .navigationTitle("Open in Terminal App")
+        .navigationBarTitleDisplayMode(.inline)
+    }
 }
 
 /// One "Open Shell" button per known address, or a loading row.

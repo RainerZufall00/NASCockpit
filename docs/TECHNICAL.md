@@ -285,7 +285,7 @@ A second adapter (`ProxmoxBackend`) behind the same `ServerBackend` protocol. Ad
   to an external terminal app (WebSSH, Termius, Blink, Prompt …). Settings → Terminal App sets user, port
   and the link template for apps with their own scheme. Guest addresses come from the QEMU guest agent
   (VMs) or the container's interfaces.
-- Console (containers): `POST …/lxc/{vmid}/termproxy` returns a ticket and a port, `…/vncwebsocket` with both opens the
+- Console (containers, "Open in NAS Cockpit"): `POST …/lxc/{vmid}/termproxy` returns a ticket and a port, `…/vncwebsocket` with both opens the
   WebSocket. First message `user:ticket\n`, answer `OK`; then `0:<bytes>:<data>` for input, `1:<columns>:<rows>:` for the
   size and `2` every 30 s, raw terminal output comes back (`PVEConsole`, protocol read from the sources of `pve-xtermjs`
   and `pve-container` 6.1, UNVERIFIED on a real host). Proxmox runs the session in `dtach`: it goes on without the app and
@@ -296,7 +296,7 @@ A second adapter (`ProxmoxBackend`) behind the same `ServerBackend` protocol. Ad
   by their tag or the link in the notes and get `update`; other systems get their package manager, unknown ones no button
   (`GuestUpdateMethod`). Takes a snapshot if wanted, opens the console and offers the command, which "Run" sends. Not sent
   by itself: the console may ask for a login or still show another program, and only the user can see that.
-- Open via Host (containers): copies `pct enter <id>` to the clipboard and opens the Proxmox host in the
+- Open via Host (containers, under "Open in Terminal App"): copies `pct enter <id>` to the clipboard and opens the Proxmox host in the
   terminal app; the user pastes the command after the login. No SSH server or password is needed in the
   container. On another cluster node the command becomes `ssh -t <node> pct enter <id>`, for a non-root
   SSH user it starts with `sudo`. The first tap explains this; "How does this work?" explains it in full.
