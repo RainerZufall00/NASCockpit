@@ -396,6 +396,7 @@ struct GuestDetailView: View {
     let run: (PendingGuestAction) -> Void
 
     @State private var addresses: [String]?
+    @State private var updateMethod: GuestUpdateMethod?
     // The list's dialog sits on a row that is off screen while this page is shown: ask here.
     @State private var pending: PendingGuestAction?
     @State private var console: GuestConsoleModel?
@@ -460,7 +461,7 @@ struct GuestDetailView: View {
             if guest.status.isRunning {
                 Section {
                     if hasConsole {
-                        ConsoleButtons(guest: guest, canTakeSnapshot: areas.contains(.snapshots), open: openConsole)
+                        ConsoleButtons(guest: guest, update: updateMethod, canTakeSnapshot: areas.contains(.snapshots), open: openConsole)
                     }
                     if guest.kind == .container, let shellHost {
                         HostShellRow(guest: guest, host: shellHost, backend: backend, openURL: openURL)
@@ -483,6 +484,10 @@ struct GuestDetailView: View {
                     }
                 }
                 .task(id: guest.id) { addresses = (try? await backend.guestAddresses(guest)) ?? [] }
+                .task(id: guest.id) {
+                    guard hasConsole else { return }
+                    updateMethod = (try? await backend.updateMethod(for: guest)) ?? GuestUpdateMethod(tags: guest.tags, notes: nil, osType: nil)
+                }
             }
             Section("Resources") {
                 if let cores = guest.cores { LabeledContent("Cores", value: String(cores)) }

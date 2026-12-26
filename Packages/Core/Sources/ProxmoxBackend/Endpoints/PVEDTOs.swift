@@ -308,6 +308,12 @@ struct SnapshotDTO: Decodable, Sendable {
     let parent: String?
 }
 
+struct ContainerConfigDTO: Decodable, Sendable {
+    let ostype: String?
+    /// The notes.
+    let description: String?
+}
+
 /// `termproxy`: where the console listens and the ticket for it.
 struct ConsoleAccessDTO: Decodable, Sendable {
     let user: String

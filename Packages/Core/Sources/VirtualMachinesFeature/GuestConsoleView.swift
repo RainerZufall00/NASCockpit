@@ -17,29 +17,25 @@ final class GuestConsoleModel: Hashable {
     private(set) var phase = Phase.connecting
     /// Counts up to connect again.
     private(set) var attempt = 0
-    /// Typed at the prompt, but not started: only the user sees whether the prompt is ready for it.
-    private(set) var typedCommand: String?
+    /// Offered until the user runs it. Only they see whether the shell is ready: it may still ask for a login, or show a
+    /// program that runs since last time.
+    private(set) var command: String?
 
     let guest: VirtualGuest
     let serverName: String
     @ObservationIgnored let terminal = ConsoleTerminal()
     @ObservationIgnored private let backend: any ServerBackend
-    @ObservationIgnored private var command: String?
     @ObservationIgnored private var takesSnapshot: Bool
     @ObservationIgnored private var session: (any ConsoleSession)?
 
-    /// `command`: typed in once the console is open. `takesSnapshot`: before that.
+    /// `command`: offered once the console is open. `takesSnapshot`: before that.
     init(backend: any ServerBackend, guest: VirtualGuest, serverName: String, command: String? = nil, takesSnapshot: Bool = false) {
         self.backend = backend
         self.guest = guest
         self.serverName = serverName
         self.command = command
         self.takesSnapshot = takesSnapshot
-        terminal.onInput = { [weak self] data in
-            self?.session?.send(data)
-            // Return, Ctrl-C and Ctrl-U: the typed command runs or is gone.
-            if data.contains(where: { [13, 3, 21].contains($0) }) { self?.typedCommand = nil }
-        }
+        terminal.onInput = { [weak self] data in self?.session?.send(data) }
         terminal.onResize = { [weak self] columns, rows in self?.session?.resize(columns: columns, rows: rows) }
     }
 
@@ -74,15 +70,12 @@ final class GuestConsoleModel: Hashable {
             // The keyboard may have changed the size in the meantime.
             if columns != terminal.columns || rows != terminal.rows { session.resize(columns: terminal.columns, rows: terminal.rows) }
             phase = .connected
-            if command == nil { terminal.showKeyboard() }
-            let typing = Task { await self.type(into: session) }
+            terminal.showKeyboard()
             for await data in session.output { terminal.feed(data) }
-            typing.cancel()
             session.close()
             // SwiftUI may have built the page again, and with it a new connection.
             guard self.session === session else { return }
             self.session = nil
-            typedCommand = nil
             if !Task.isCancelled { phase = .ended }
         } catch {
             let mapped = BackendError(error)
@@ -92,9 +85,10 @@ final class GuestConsoleModel: Hashable {
 
     func reconnect() { attempt += 1 }
 
-    func runTypedCommand() {
-        session?.send(Data([13]))
-        typedCommand = nil
+    func runCommand() {
+        guard let command, let session else { return }
+        session.send(Data("\(command)\r".utf8))
+        self.command = nil
     }
 
     /// iOS cuts the connection a few seconds after the app left the screen. Closing it at once leaves no half-open
@@ -102,14 +96,6 @@ final class GuestConsoleModel: Hashable {
     func enterBackground() {
         terminal.hideKeyboard()
         session?.close()
-    }
-
-    private func type(into session: any ConsoleSession) async {
-        // First the prompt draws itself again.
-        guard let command, (try? await Task.sleep(for: .milliseconds(700))) != nil else { return }
-        self.command = nil
-        session.send(Data(command.utf8))
-        typedCommand = command
     }
 
     /// Returns what went wrong.
@@ -190,11 +176,11 @@ struct GuestConsoleView: View {
         case .connecting:
             bar { ProgressView(); Text("Connecting…"); Spacer() }
         case .connected:
-            if let command = model.typedCommand {
+            if let command = model.command {
                 bar {
-                    Text("“\(command)” is typed in. Start it when the prompt is ready.")
+                    Text("Run “\(command)” once the shell is ready. If it asks for a login, sign in first.")
                     Spacer()
-                    Button("Run") { model.runTypedCommand() }.buttonStyle(.borderedProminent)
+                    Button("Run") { model.runCommand() }.buttonStyle(.borderedProminent)
                 }
             }
         case .ended:
@@ -233,9 +219,10 @@ struct GuestConsoleView: View {
     }
 }
 
-/// "Console" and, for containers of the Helper-Scripts, "Update…". Rows of a list.
+/// "Console" and, if the app knows how, "Update…". Rows of a list.
 struct ConsoleButtons: View {
     let guest: VirtualGuest
+    let update: GuestUpdateMethod?
     let canTakeSnapshot: Bool
     let open: (_ command: String?, _ takesSnapshot: Bool) -> Void
 
@@ -243,18 +230,22 @@ struct ConsoleButtons: View {
 
     var body: some View {
         Button { open(nil, false) } label: { Label("Console", systemImage: "terminal.fill") }
-        if guest.isHelperScript {
-            let command = VirtualGuest.helperScriptUpdateCommand
+        if let update {
             Button { asksAboutUpdate = true } label: { Label("Update…", systemImage: "arrow.down.circle") }
                 .confirmationDialog("Update “\(guest.name)”?", isPresented: $asksAboutUpdate, titleVisibility: .visible) {
                     if canTakeSnapshot {
-                        Button("Take Snapshot First") { open(command, true) }
-                        Button("Without Snapshot") { open(command, false) }
+                        Button("Take Snapshot First") { open(update.command, true) }
+                        Button("Without Snapshot") { open(update.command, false) }
                     } else {
-                        Button("Open Console") { open(command, false) }
+                        Button("Open Console") { open(update.command, false) }
                     }
                 } message: {
-                    Text("The console opens with the command “\(command)” of the Helper-Scripts typed in; you start it yourself. It downloads the current script from the internet and runs it as root in the container.")
+                    switch update {
+                    case .helperScript:
+                        Text("The console opens and offers the command “\(update.command)” of the Helper-Scripts; you start it yourself. It downloads the current script from the internet and runs it as root in the container.")
+                    case .packages:
+                        Text("The console opens and offers “\(update.command)”; you start it yourself, signed in as root. It updates the packages of the system, not what was installed in other ways, such as Docker containers.")
+                    }
                 }
         }
     }

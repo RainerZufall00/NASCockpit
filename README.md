@@ -60,8 +60,8 @@ written down instead of hidden.
 - Backups: *Back Up Now* for a single guest (storage and mode) or a whole vzdump job, existing backups per guest
 - Tasks of all nodes with their full log, stop a running one; host updates, *Restart needed* after a kernel update,
   journal and sign-in logs
-- *Console*: a terminal in every running container, inside the app and without SSH; *Update…* for containers of the
-  [Proxmox VE Helper-Scripts](https://community-scripts.org), with a snapshot first
+- *Console*: a terminal in every running container, inside the app and without SSH; *Update…* with a snapshot
+  first, through the update command of the [Proxmox VE Helper-Scripts](https://community-scripts.org) or the package manager
 - *Open Shell* hands host or guest over to your terminal app (WebSSH, Termius, Blink, Prompt …)
 
 **Proxmox Backup Server**

@@ -106,7 +106,7 @@ https://github.com/RainerZufall00/NASCockpit
 https://rainerzufall00.github.io/NASCockpit/privacy#deutsch
 ```
 
-### Neuerungen in dieser Version (2111/4000) – erst ab dem zweiten Update
+### Neuerungen in dieser Version (2139/4000) – erst ab dem zweiten Update
 
 ```text
 NEU: PROXMOX BACKUP SERVER
@@ -122,7 +122,7 @@ SYNOLOGY
 
 PROXMOX VE
 • Konsole für Container direkt in der App, ohne SSH und ohne Terminal-App.
-• Container der Helper-Scripts aktualisieren, auf Wunsch mit Snapshot davor.
+• Container aktualisieren, über die Helper-Scripts oder den Paketmanager, auf Wunsch mit Snapshot davor.
 • Einzelne VMs und Container sofort sichern, Speicher und Modus wählbar, und ihre vorhandenen Backups ansehen.
 • Alle Aufgaben des Clusters mit vollständigem Protokoll; laufende Aufgaben abbrechen.
 • Snapshots, Backups und Aufgaben direkt aus der Liste öffnen: Gast gedrückt halten.
@@ -234,7 +234,7 @@ https://github.com/RainerZufall00/NASCockpit
 https://rainerzufall00.github.io/NASCockpit/privacy
 ```
 
-### What's New in This Version (1961/4000) – only from the second version on
+### What's New in This Version (1991/4000) – only from the second version on
 
 ```text
 NEW: PROXMOX BACKUP SERVER
@@ -250,7 +250,7 @@ SYNOLOGY
 
 PROXMOX VE
 • A console for containers right in the app, without SSH or a terminal app.
-• Update containers of the Helper-Scripts, with a snapshot first if you like.
+• Update containers through the Helper-Scripts or their package manager, with a snapshot first if you like.
 • Back up single VMs and containers right away, with a choice of storage and mode, and see their existing backups.
 • All tasks of the cluster with their full log; stop running tasks.
 • Open snapshots, backups and tasks straight from the list: touch and hold a guest.

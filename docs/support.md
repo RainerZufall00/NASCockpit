@@ -61,9 +61,14 @@ of the Helper-Scripts sign in by themselves if you set no password for them, oth
 If the screen stays empty, tap it and press Return.
 
 **What does “Update…” do in a container?**
-It opens the console and types in `update`, the command the [Proxmox VE Helper-Scripts](https://community-scripts.org)
-put into their containers. You start it yourself. It downloads the current script from the internet and runs it as root in the
-container, so take the snapshot the app offers. The button appears for containers with the tag `community-script`.
+It opens the console and offers the right command, which you start with *Run*:
+- In containers of the [Proxmox VE Helper-Scripts](https://community-scripts.org) it is `update`. It downloads the current
+  script from the internet and runs it as root in the container. The app recognizes them by the tag `community-script` or the
+  link in the notes of the container.
+- In other containers it is the package manager of the system, for example `apt update && apt upgrade`. Sign in as root
+  first if the console asks. This does not update what was installed in other ways, such as Docker containers.
+
+Take the snapshot the app offers. The button is missing if the app knows no command for the system.
 
 **How do I sign in to Proxmox Backup Server?**
 The same three ways. Create the API token under *Access Control → API Token* and then give it a role under
@@ -154,10 +159,14 @@ der Helper-Scripts melden sich selbst an, wenn du dort kein Passwort gesetzt has
 Passwort. Bleibt der Bildschirm leer, tippe ihn an und drücke Return.
 
 **Was macht „Update…“ bei einem Container?**
-Es öffnet die Konsole und tippt `update` ein, den Befehl, den die
-[Proxmox VE Helper-Scripts](https://community-scripts.org) in ihren Containern anlegen. Starten musst du ihn selbst. Er
-lädt das aktuelle Skript aus dem Internet und führt es als root im Container aus. Nimm deshalb den Snapshot mit, den die
-App anbietet. Der Knopf erscheint bei Containern mit dem Tag `community-script`.
+Es öffnet die Konsole und bietet den passenden Befehl an, den du mit *Run* startest:
+- In Containern der [Proxmox VE Helper-Scripts](https://community-scripts.org) ist das `update`. Es lädt das aktuelle Skript
+  aus dem Internet und führt es als root im Container aus. Die App erkennt sie am Tag `community-script` oder am Link in den
+  Notizen des Containers.
+- In anderen Containern ist es der Paketmanager des Systems, zum Beispiel `apt update && apt upgrade`. Melde dich vorher als
+  root an, falls die Konsole danach fragt. Was anders installiert wurde, etwa Docker-Container, aktualisiert das nicht.
+
+Nimm den Snapshot mit, den die App anbietet. Kennt die App für das System keinen Befehl, fehlt der Knopf.
 
 **Wie melde ich mich beim Proxmox Backup Server an?**
 Auf denselben drei Wegen. Lege das API-Token unter *Access Control → API Token* an und gib ihm danach unter

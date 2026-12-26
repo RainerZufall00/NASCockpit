@@ -75,6 +75,8 @@ public protocol ServerBackend: Actor {
     func backups(of guest: VirtualGuest) async throws -> GuestBackupOverview
     /// Returns once the host accepted the request; the backup keeps running there.
     func backUp(_ guest: VirtualGuest, options: GuestBackupOptions) async throws
+    /// How to update a container through its console. `nil`: unknown.
+    func updateMethod(for guest: VirtualGuest) async throws -> GuestUpdateMethod?
     /// A terminal in a running container. Returns once the host accepted the sign-in to it.
     func openConsole(of guest: VirtualGuest, columns: Int, rows: Int) async throws -> any ConsoleSession
     func clusterNodes() async throws -> [ClusterNode]
@@ -192,6 +194,7 @@ public extension ServerBackend {
     }
     func rollback(_ guest: VirtualGuest, to snapshot: String, progress: @escaping ProgressHandler) async throws { throw BackendError.notSupported }
     func deleteSnapshot(_ snapshot: String, of guest: VirtualGuest, progress: @escaping ProgressHandler) async throws { throw BackendError.notSupported }
+    func updateMethod(for guest: VirtualGuest) async throws -> GuestUpdateMethod? { throw BackendError.notSupported }
     func openConsole(of guest: VirtualGuest, columns: Int, rows: Int) async throws -> any ConsoleSession { throw BackendError.notSupported }
     func securityReport() async throws -> SecurityScanReport { throw BackendError.notSupported }
     func startSecurityScan() async throws { throw BackendError.notSupported }

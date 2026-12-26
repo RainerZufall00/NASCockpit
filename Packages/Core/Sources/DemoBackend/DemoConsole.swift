@@ -45,10 +45,11 @@ final class DemoConsole: ConsoleSession {
     private func answer(_ command: String) -> String {
         switch command {
         case "": ""
-        case "help": "Demo commands: update, hostname, clear\r\n"
+        case "help": "Demo commands: update, apt update, hostname, clear\r\n"
         case "hostname": "\(name)\r\n"
         case "clear": "\u{1b}[2J\u{1b}[H"
-        case VirtualGuest.helperScriptUpdateCommand:
+        case let apt where apt.hasPrefix("apt "): "All packages are up to date.\r\n"
+        case GuestUpdateMethod.helperScript.command:
             "\u{1b}[32m ✔\u{1b}[0m Checked for a new version of \(name)\r\n\u{1b}[32m ✔\u{1b}[0m Already up to date\r\n"
         default: "bash: \(command.prefix { $0 != " " }): command not found\r\n"
         }

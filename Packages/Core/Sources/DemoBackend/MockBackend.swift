@@ -248,6 +248,12 @@ public actor MockBackend: ServerBackend {
         guestSnapshots[guest.id]?.removeAll { $0.name == snapshot }
     }
 
+    public func updateMethod(for guest: VirtualGuest) async throws -> GuestUpdateMethod? {
+        try requireConnection()
+        guard spec.capabilities.contains(.guestConsole), guest.kind == .container else { return nil }
+        return GuestUpdateMethod(tags: guest.tags, notes: nil, osType: "debian")
+    }
+
     public func openConsole(of guest: VirtualGuest, columns: Int, rows: Int) async throws -> any ConsoleSession {
         try requireConnection()
         guard spec.capabilities.contains(.guestConsole), guest.kind == .container else { throw BackendError.notSupported }

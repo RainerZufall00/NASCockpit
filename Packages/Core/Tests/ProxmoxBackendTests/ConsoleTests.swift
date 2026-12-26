@@ -124,12 +124,34 @@ struct ConsoleTests {
         #expect(socket.isClosed)
     }
 
-    @Test func recognizesHelperScripts() {
-        var guest = Self.container
-        #expect(!guest.isHelperScript)
-        guest.tags = ["dns", "community-script"]
-        #expect(guest.isHelperScript)
-        guest.kind = .virtualMachine
-        #expect(!guest.isHelperScript)
+    @Test(arguments: [
+        ("debian", nil, .packages(command: "apt update && apt upgrade")),
+        ("alpine", "Notes of my own", .packages(command: "apk update && apk upgrade")),
+        ("debian", "<a href='https://community-scripts.org' target='_blank'>", .helperScript),
+        ("debian", "<a href='https://Helper-Scripts.com'>", .helperScript),
+        ("nixos", nil, nil),
+        ("unmanaged", nil, nil),
+    ] as [(String, String?, GuestUpdateMethod?)])
+    func updatesWithTheRightCommand(osType: String, notes: String?, expected: GuestUpdateMethod?) async throws {
+        var configuration = Self.configuration()
+        var config = ["ostype": osType, "hostname": "pihole"]
+        config["description"] = notes
+        configuration.responses["GET nodes/pve/lxc/200/config"] = Fixture.json(["data": config])
+        let test = try await TestBackend.make(configuration: configuration)
+        #expect(try await test.backend.updateMethod(for: Self.container) == expected)
+    }
+
+    @Test func recognizesHelperScriptsByTag() {
+        #expect(GuestUpdateMethod(tags: ["dns", "community-script"], notes: nil, osType: "debian") == .helperScript)
+        #expect(GuestUpdateMethod(tags: ["Proxmox-Helper-Scripts"], notes: nil, osType: nil) == .helperScript)
+        #expect(GuestUpdateMethod(tags: ["dns"], notes: nil, osType: nil) == nil)
+        #expect(GuestUpdateMethod.helperScript.command == "update")
+    }
+
+    @Test func machinesHaveNoUpdateCommand() async throws {
+        let test = try await TestBackend.make(configuration: Self.configuration())
+        var machine = Self.container
+        machine.kind = .virtualMachine
+        #expect(try await test.backend.updateMethod(for: machine) == nil)
     }
 }

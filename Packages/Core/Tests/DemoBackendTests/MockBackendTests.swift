@@ -310,7 +310,8 @@ struct DemoProxmoxGuestTests {
 
     @Test func demoConsoleAnswers() async throws {
         let backend = MockBackend.preview(DemoData.proxmoxID)
-        let guest = try #require(try await backend.guests().first { $0.isHelperScript })
+        let guest = try #require(try await backend.guests().first { $0.name == "pihole" })
+        #expect(try await backend.updateMethod(for: guest) == .helperScript)
         let session = try await backend.openConsole(of: guest, columns: 80, rows: 24)
         session.send(Data("hostnamx\u{7f}e\r".utf8))
         session.close()

@@ -292,9 +292,10 @@ A second adapter (`ProxmoxBackend`) behind the same `ServerBackend` protocol. Ad
   is shared with the web interface. The app disconnects when it goes to the background and asks for Face ID to connect
   again. Needs `VM.Console`; API tokens need an up-to-date Proxmox VE 9. The page is pushed, not a full-screen cover, so the app's lock
   screen lies above it. The terminal itself is SwiftTerm, used only in `ConsoleTerminal.swift`.
-- Update… (containers with the tag `community-script` or `proxmox-helper-scripts`): takes a snapshot if wanted, opens the
-  console and types `update` without Return. The session may already run another program, and only the user can see that;
-  they start the command with "Run".
+- Update… (containers): `GET …/lxc/{vmid}/config` tells the system (`ostype`) and the notes. Helper-Scripts are recognized
+  by their tag or the link in the notes and get `update`; other systems get their package manager, unknown ones no button
+  (`GuestUpdateMethod`). Takes a snapshot if wanted, opens the console and offers the command, which "Run" sends. Not sent
+  by itself: the console may ask for a login or still show another program, and only the user can see that.
 - Open via Host (containers): copies `pct enter <id>` to the clipboard and opens the Proxmox host in the
   terminal app; the user pastes the command after the login. No SSH server or password is needed in the
   container. On another cluster node the command becomes `ssh -t <node> pct enter <id>`, for a non-root

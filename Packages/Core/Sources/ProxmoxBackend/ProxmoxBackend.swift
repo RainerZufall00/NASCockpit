@@ -230,6 +230,14 @@ public actor ProxmoxBackend: ProxmoxHost {
         try await snapshotTask(PVEEndpoints.Guest.deleteSnapshot(guest, snapshot: snapshot), progress: progress)
     }
 
+    public func updateMethod(for guest: VirtualGuest) async throws -> GuestUpdateMethod? {
+        guard guest.kind == .container else { return nil }
+        return try await read {
+            let config = try await self.connection.call(PVEEndpoints.Guest.containerConfig(guest))
+            return GuestUpdateMethod(tags: guest.tags, notes: config.description, osType: config.ostype)
+        }
+    }
+
     public func openConsole(of guest: VirtualGuest, columns: Int, rows: Int) async throws -> any ConsoleSession {
         guard guest.kind == .container else { throw BackendError.notSupported }
         return try await read {
